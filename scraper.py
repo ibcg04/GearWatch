@@ -152,8 +152,6 @@ def fetch_all_pages(url: str, params: dict[str, Any]) -> tuple[list[Any], int | 
         data, headers = fetch_json(url, {**params, "page": page})
         if not isinstance(data, list):
             raise InvalidProduct(f"página {page}: se esperaba una lista, llegó {type(data).__name__}")
-        logger.info("Página %d/%d: %d elementos", page, total_pages, len(data))
-
         if page == 1:
             expected_total = _header_int(headers, "X-WP-Total", minimum=0)
             declared = _header_int(headers, "X-WP-TotalPages", minimum=1)
@@ -168,6 +166,7 @@ def fetch_all_pages(url: str, params: dict[str, Any]) -> tuple[list[Any], int | 
         elif not data:
             raise IncompleteCatalog(f"página {page} vacía antes del total declarado ({total_pages})")
 
+        logger.info("Página %d/%d: %d elementos", page, total_pages, len(data))
         items.extend(data)
         page += 1
 
