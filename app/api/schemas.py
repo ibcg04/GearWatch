@@ -1,0 +1,76 @@
+"""Modelos Pydantic de respuesta (D9, D11)."""
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated, Generic, TypeVar
+
+from pydantic import BaseModel, ConfigDict, PlainSerializer
+
+# D9: el precio sale como texto con 2 decimales y OpenAPI lo declara `string`.
+Money = Annotated[
+    Decimal,
+    PlainSerializer(lambda d: format(d, ".2f"), return_type=str, when_used="json"),
+]
+
+T = TypeVar("T")
+
+
+class Page(BaseModel, Generic[T]):
+    items: list[T]
+    total: int
+    limit: int
+    offset: int
+
+
+class StoreRef(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    slug: str
+    name: str
+
+
+class StoreOut(StoreRef):
+    website_url: str
+    is_active: bool
+
+
+class OfferOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    product_id: int
+    store: StoreRef
+    external_id: str
+    original_name: str
+    current_price: Money
+    currency: str
+    product_url: str
+    in_stock: bool
+    source_categories: list[str]
+    first_seen_at: datetime
+    last_checked_at: datetime
+
+
+class BestOffer(BaseModel):
+    current_price: Money
+    currency: str
+    in_stock: bool
+    store_slug: str
+
+
+class ProductOut(BaseModel):
+    id: int
+    name: str
+    brand: str | None
+    model: str | None
+    category: str | None
+    description: str | None
+    image_url: str | None
+    created_at: datetime
+    best_offer: BestOffer | None
+
+
+class HealthOut(BaseModel):
+    status: str
+
+
+class ErrorOut(BaseModel):
+    detail: str
