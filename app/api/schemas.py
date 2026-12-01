@@ -28,9 +28,17 @@ class StoreRef(BaseModel):
     name: str
 
 
+class LastRun(BaseModel):
+    status: str
+    started_at: datetime
+    finished_at: datetime | None
+    is_stale: bool
+
+
 class StoreOut(StoreRef):
     website_url: str
     is_active: bool
+    last_run: LastRun | None = None
 
 
 class OfferOut(BaseModel):
@@ -66,6 +74,27 @@ class ProductOut(BaseModel):
     image_url: str | None
     created_at: datetime
     best_offer: BestOffer | None
+    offers_count: int
+    stores_count: int
+
+
+class ComparisonOffer(BaseModel):
+    offer_id: int
+    store: StoreRef
+    current_price: Money
+    currency: str
+    in_stock: bool
+    product_url: str
+    diff_amount: str
+    diff_pct: str
+    is_best: bool
+
+
+class ComparisonOut(BaseModel):
+    product: ProductOut
+    currency: str | None
+    offers: list[ComparisonOffer]
+    other_currency_offers: list[OfferOut]
 
 
 class HealthOut(BaseModel):

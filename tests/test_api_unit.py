@@ -22,7 +22,7 @@ def client():
     "/products?offset=10001", "/products?sort=bad", "/products?sort=id; DROP TABLE x",
     "/offers?sort=price desc", "/products?min_price=-1", "/products?min_price=1.234",
     "/products?in_stock=maybe", "/offers?product_id=abc", "/products/abc",
-    "/products?q=" + "x" * 101,
+    "/products?q=" + "x" * 101, "/products?min_offers=0", "/products/abc/comparison",
 ])
 def test_invalid_params_give_422(client, url):
     assert client.get(url).status_code == 422
@@ -62,13 +62,13 @@ def test_openapi_documents_the_contract():
     paths = spec["paths"]
     assert set(paths) == {
         "/health", "/stores", "/products", "/products/{product_id}",
-        "/products/{product_id}/offers", "/offers",
+        "/products/{product_id}/offers", "/products/{product_id}/comparison", "/offers",
     }
     assert all(list(item) == ["get"] for item in paths.values())
 
     params = {p["name"]: p["schema"] for p in paths["/products"]["get"]["parameters"]}
     assert set(params) == {"q", "store", "category", "min_price", "max_price", "in_stock",
-                           "sort", "limit", "offset"}
+                           "min_offers", "sort", "limit", "offset"}
     limit = params["limit"]
     assert (limit["minimum"], limit["maximum"], limit["default"]) == (1, 100, 20)
     assert params["offset"]["maximum"] == 10_000
@@ -80,6 +80,7 @@ def test_openapi_documents_the_contract():
 
     assert "404" in paths["/products/{product_id}"]["get"]["responses"]
     assert "404" in paths["/products/{product_id}/offers"]["get"]["responses"]
+    assert "404" in paths["/products/{product_id}/comparison"]["get"]["responses"]
     for item in paths.values():
         assert "503" in item["get"]["responses"]
     assert "422" in paths["/products"]["get"]["responses"]
@@ -87,3 +88,7 @@ def test_openapi_documents_the_contract():
     schemas = spec["components"]["schemas"]
     assert schemas["OfferOut"]["properties"]["current_price"]["type"] == "string"
     assert schemas["BestOffer"]["properties"]["current_price"]["type"] == "string"
+    assert schemas["ComparisonOffer"]["properties"]["current_price"]["type"] == "string"
+    assert schemas["ComparisonOffer"]["properties"]["diff_amount"]["type"] == "string"
+    assert {"offers_count", "stores_count"} <= set(schemas["ProductOut"]["properties"])
+    assert "last_run" in schemas["StoreOut"]["properties"]

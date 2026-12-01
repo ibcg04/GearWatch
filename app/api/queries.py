@@ -1,5 +1,5 @@
 """Consultas compartidas: patrón de `q` (D7b) y `best_offer` (D11)."""
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.sql import Select
 
 from app.models import Offer, Product, Store
@@ -44,9 +44,23 @@ def best_offer_subquery():
     )
 
 
-def with_best_offer(stmt: Select, best) -> Select:
+def offer_counts_subquery():
+    """Una fila por producto: todas sus ofertas y las tiendas distintas (D11 de v0.5)."""
+    return (
+        select(
+            Offer.product_id,
+            func.count(Offer.id).label("offers_count"),
+            func.count(func.distinct(Offer.store_id)).label("stores_count"),
+        )
+        .group_by(Offer.product_id)
+        .subquery("counts")
+    )
+
+
+def with_best_offer(stmt: Select, best, counts) -> Select:
     return (
         stmt.select_from(Product)
         .outerjoin(best, best.c.product_id == Product.id)
         .outerjoin(Store, Store.id == best.c.store_id)
+        .outerjoin(counts, counts.c.product_id == Product.id)
     )
