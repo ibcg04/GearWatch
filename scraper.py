@@ -8,6 +8,8 @@ import random
 import sys
 import time
 import json
+import os
+import tempfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -299,9 +301,20 @@ def parse_products(data: Any) -> tuple[list[Product], list[Discarded]]:
     return products, discarded
 
 
-def export_json(products: list[Product], output_dir: Path = DATA_DIR) -> Path:
-    """Escribe los productos en data/products_<timestamp>.json y devuelve la ruta."""
-    scraped_at = datetime.now(timezone.utc)
+def export_json(
+    products: list[Product],
+    discarded: list[Discarded],
+    received: int,
+    expected_total: int | None,
+    output_dir: Path = DATA_DIR,
+    now: datetime | None = None,
+) -> Path:
+    """Escribe data/products_<timestamp>.json de forma atómica y devuelve la ruta.
+
+    Se escribe primero en un temporal único del mismo directorio y luego se
+    renombra con os.replace: el archivo final nunca queda a medio escribir.
+    """
+    scraped_at = now or datetime.now(timezone.utc)
     output_dir.mkdir(parents=True, exist_ok=True)
     # Microsegundos en el nombre: dos ejecuciones seguidas no se pisan.
     path = output_dir / f"products_{scraped_at:%Y%m%d_%H%M%S%f}.json"
@@ -310,11 +323,22 @@ def export_json(products: list[Product], output_dir: Path = DATA_DIR) -> Path:
         "source": STORE_API_URL,
         "category": CATEGORY_ID,
         "scraped_at": scraped_at.isoformat(),
+        "expected_total": expected_total,
+        "received": received,
         "count": len(products),
+        "discarded": [asdict(d) for d in discarded],
         "products": [asdict(p) for p in products],
     }
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+    fd, tmp_name = tempfile.mkstemp(dir=output_dir, prefix=".products_", suffix=".tmp")
+    try:
+        # fdopen se encarga de cerrar el descriptor; en Windows hay que cerrarlo antes de os.replace.
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_name, path)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
     return path
 
 
@@ -326,7 +350,7 @@ def main() -> int:
 
     try:
         data, expected_total = fetch_all_pages(STORE_API_URL, params)
-        products, _discarded = parse_products(data)
+        products, discarded = parse_products(data)
     except FetchError as exc:
         logger.error("%s", exc)
         return 1
@@ -345,7 +369,7 @@ def main() -> int:
         return 1
 
     try:
-        path = export_json(products)
+        path = export_json(products, discarded, len(data), expected_total)
     except OSError as exc:
         logger.error("No se pudo escribir el JSON: %s", exc)
         return 1
