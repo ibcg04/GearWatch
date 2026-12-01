@@ -49,3 +49,25 @@ Paginación: `limit` (1–100, por defecto 20) y `offset` (0–10 000). La respu
 ### Verificación real (2026-12-01)
 
 Con `uvicorn` levantado sobre los 22 productos ingeridos: `/health` da `ok`; `/products?limit=2&sort=price` devuelve `total=22`; `offset=5&limit=5` devuelve los ids 6 a 10; `/docs` responde `200` y OpenAPI lista las 6 rutas; un id inexistente da `404`.
+
+## Multi-tienda (v0.5)
+
+Dos fuentes WooCommerce, ambas con la categoría de pedales: **Import Music** (`importmusic-ec`) y **Ditronics Ecuador** (`ditronics-ec`). El registro de autorización de cada fuente está en `docs/sources/`.
+
+```bash
+python scraper.py --source ditronics-ec      # exporta data/products_<ts>.json de esa tienda
+python -m app.ingest data/products_<ts>.json # la tienda se toma del propio export
+python -m app.run                            # todas las fuentes: descarga, ingesta y registro
+python -m app.run --source ditronics-ec      # solo una
+python -m app.match --dry-run                # propone fusiones sin escribir
+python -m app.match                          # completa claves y fusiona
+```
+
+- **Matching**: un producto es el mismo en dos tiendas solo si coinciden marca **y** modelo extraídos del nombre (`app/normalize.py`). Si falta alguno, no se unen: se prefiere no unir a unir mal. Una tienda nunca tiene dos ofertas en un mismo producto.
+- **Fallos aislados**: `app.run` registra cada ejecución en `source_runs`. Si una fuente falla, las demás se procesan igual y el código de salida es distinto de 0.
+- **Desactivar una fuente**: `enabled=False` en `app/sources.py` o `stores.is_active = false`.
+- **API nueva**: `GET /products/{id}/comparison` (precios de cada tienda y diferencia contra la mejor oferta), `min_offers` y los campos `offers_count` y `stores_count` en `/products`, y `last_run` en `/stores`.
+
+### Verificación real (2026-12-01)
+
+`python -m app.run` ingirió Import Music (22 productos) y Ditronics (35) y dejó dos filas `ok` en `source_runs`; `app.match` completó 5 claves. **Las dos tiendas no comparten ninguna marca** (Import Music: Ampeg, Hotone, Line 6, Orange, Vox; Ditronics: Boss, Dunlop, Mooer, Nux, Zoom), así que hoy no hay productos para comparar: `min_offers=2` devuelve 0. La unión entre tiendas se prueba con fixtures controlados. La evidencia está en `docs/evidence/v0.5-matching.json`.

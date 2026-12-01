@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-01",
+  "sources": {
+    "importmusic-ec": {
+      "products": 22,
+      "with_match_key": 5,
+      "brands": ["Ampeg", "Hotone", "Line 6", "Orange", "Vox"]
+    },
+    "ditronics-ec": {
+      "products": 35,
+      "with_match_key": 34,
+      "brands": ["Boss", "Dunlop", "Mooer", "Nux", "Zoom"]
+    }
+  },
+  "merges": [],
+  "false_negatives": [],
+  "conflicts": [],
+  "notes": "Las marcas de las dos tiendas no se solapan, así que no hay productos equivalentes que unir y `app.match --dry-run` propuso 0 fusiones. Las pruebas con fixtures controlados cubren la unión real. Import Music solo genera clave para 5 de 22 productos porque Line 6 nombra los modelos sin dígitos (p. ej. 'HX Stomp XL'); es un falso negativo conocido de la regla conservadora de D5."
+}
