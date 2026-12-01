@@ -24,6 +24,7 @@ SEED = [
 
 def seed(engine, rows=SEED):
     ingest(engine, parse_export({
+        "store": "importmusic-ec",
         "scraped_at": T0.isoformat(),
         "products": [
             {"id": i, "name": n, "price": p, "currency": "USD", "url": f"https://x/{i}",
