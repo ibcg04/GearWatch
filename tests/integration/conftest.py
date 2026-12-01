@@ -1,11 +1,12 @@
 """Fixtures de integración con PostgreSQL real (D13, D14, D15)."""
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import URL, Engine, make_url
 
 from app.config import ConfigError, get_database_url
@@ -100,3 +101,77 @@ def db(engine: Engine):
     with engine.begin() as conn:
         conn.execute(text("TRUNCATE offers, products, stores RESTART IDENTITY CASCADE"))
     return engine
+
+
+# --- API (v0.4): D14 y D15 ---------------------------------------------------
+
+_READ_ONLY_RE = re.compile(r"^\s*(SELECT\b|SHOW\b|SET\s+statement_timeout\b)", re.IGNORECASE)
+
+
+def is_read_only(sql: str) -> bool:
+    """D15: lista cerrada de sentencias permitidas a la API."""
+    return bool(_READ_ONLY_RE.match(sql))
+
+
+@contextmanager
+def read_only_guard(engine: Engine):
+    """Falla ante cualquier sentencia que no sea de lectura. Se instala después del
+    sembrado y se retira siempre al salir."""
+
+    def guard(conn, cursor, statement, parameters, context, executemany):
+        if not is_read_only(statement):
+            raise AssertionError(f"sentencia no permitida en la API: {statement[:60]}")
+
+    event.listen(engine, "before_cursor_execute", guard)
+    try:
+        yield
+    finally:
+        event.remove(engine, "before_cursor_execute", guard)
+
+
+@contextmanager
+def count_statements(engine: Engine):
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield statements
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+
+@contextmanager
+def api_client(engine: Engine):
+    """TestClient con get_session apuntando a `engine`; el override se limpia en finally."""
+    from fastapi.testclient import TestClient
+
+    from app.api.deps import get_session
+    from app.api.main import app
+    from app.db import make_session_factory
+
+    factory = make_session_factory(engine)
+
+    def override():
+        session = factory()
+        try:
+            yield session
+        except BaseException:
+            session.rollback()
+            raise
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_session] = override
+    try:
+        yield TestClient(app, raise_server_exceptions=False)
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture
+def client(db: Engine):
+    with api_client(db) as c:
+        yield c
