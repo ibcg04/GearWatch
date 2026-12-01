@@ -122,6 +122,15 @@ class Product:
     currency: str
     url: str
     in_stock: bool
+    categories: tuple[str, ...]  # slugs de WooCommerce; se exporta como lista JSON
+
+
+@dataclass(frozen=True)
+class Discarded:
+    """Elemento de la API excluido por no cumplir el contrato de Product."""
+
+    id: int | None
+    reason: str
 
 
 class InvalidProduct(ValueError):
@@ -163,6 +172,26 @@ def _valid_url(value: Any) -> bool:
     return parts.scheme in ("http", "https") and bool(parts.netloc)
 
 
+def to_categories(value: Any) -> tuple[str, ...]:
+    """Extrae los slugs de `categories`; ignora lo que no tenga forma válida.
+
+    Las categorías son informativas: nunca descartan un producto.
+    """
+    if not isinstance(value, list):
+        return ()
+    slugs = (c.get("slug") for c in value if isinstance(c, dict))
+    return tuple(s for s in slugs if isinstance(s, str) and s.strip())
+
+
+def _item_id(item: Any) -> int | None:
+    """Id del elemento si es un int real (no bool); si no, None."""
+    if isinstance(item, dict):
+        value = item.get("id")
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return None
+
+
 def to_product(item: Any) -> Product:
     """Valida un elemento de la API y lo convierte en Product."""
     if not isinstance(item, dict):
@@ -187,22 +216,29 @@ def to_product(item: Any) -> Product:
     price, currency = to_price(item.get("prices"))
 
     # WooCommerce devuelve el nombre con entidades HTML (&amp;, &#8211;...).
-    return Product(product_id, html.unescape(name).strip(), price, currency, url, in_stock)
+    categories = to_categories(item.get("categories"))
+
+    return Product(product_id, html.unescape(name).strip(), price, currency, url, in_stock, categories)
 
 
-def parse_products(data: Any) -> list[Product]:
-    """Convierte la respuesta de la API en productos válidos; descarta y registra los inválidos."""
+def parse_products(data: Any) -> tuple[list[Product], list[Discarded]]:
+    """Convierte la respuesta de la API en (productos válidos, descartados).
+
+    Los inválidos no detienen el proceso: se registran y se devuelven aparte.
+    """
     if not isinstance(data, list):
         raise InvalidProduct(f"se esperaba una lista, llegó {type(data).__name__}")
 
     products: list[Product] = []
+    discarded: list[Discarded] = []
     for index, item in enumerate(data):
         try:
             products.append(to_product(item))
         except InvalidProduct as exc:
-            item_id = item.get("id") if isinstance(item, dict) else None
+            item_id = _item_id(item)
             logger.warning("Producto descartado (posición %d, id=%s): %s", index, item_id, exc)
-    return products
+            discarded.append(Discarded(item_id, str(exc)))
+    return products, discarded
 
 
 def export_json(products: list[Product], output_dir: Path = DATA_DIR) -> Path:
@@ -246,7 +282,7 @@ def main() -> int:
     _warn_if_paginated(headers)
 
     try:
-        products = parse_products(data)
+        products, _discarded = parse_products(data)
     except InvalidProduct as exc:
         logger.error("Respuesta con forma inesperada: %s", exc)
         return 1
