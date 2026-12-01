@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import logging
 import random
+import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -202,6 +203,8 @@ def parse_products(data: Any) -> list[Product]:
 
 
 def main() -> int:
+    # En Windows la consola puede usar cp1252; forzamos UTF-8 para los acentos.
+    sys.stderr.reconfigure(encoding="utf-8")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     params = {"category": CATEGORY_ID, "per_page": PER_PAGE}
 
