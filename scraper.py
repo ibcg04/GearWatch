@@ -7,10 +7,12 @@ import logging
 import random
 import sys
 import time
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -21,6 +23,7 @@ logger = logging.getLogger("gearwatch")
 STORE_API_URL = "https://importmusic.ec/wp-json/wc/store/v1/products"
 CATEGORY_ID = 97  # pedaleras-efectos
 PER_PAGE = 100
+DATA_DIR = Path(__file__).resolve().parent / "data"
 
 USER_AGENT = "GearWatch/0.1 (+personal learning project)"
 TIMEOUT = (10, 30)  # (conexión, lectura) en segundos
@@ -202,6 +205,32 @@ def parse_products(data: Any) -> list[Product]:
     return products
 
 
+def export_json(products: list[Product], output_dir: Path = DATA_DIR) -> Path:
+    """Escribe los productos en data/products_<timestamp>.json y devuelve la ruta."""
+    scraped_at = datetime.now(timezone.utc)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    # Microsegundos en el nombre: dos ejecuciones seguidas no se pisan.
+    path = output_dir / f"products_{scraped_at:%Y%m%d_%H%M%S%f}.json"
+
+    payload = {
+        "source": STORE_API_URL,
+        "category": CATEGORY_ID,
+        "scraped_at": scraped_at.isoformat(),
+        "count": len(products),
+        "products": [asdict(p) for p in products],
+    }
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    return path
+
+
+def _warn_if_paginated(headers: Any) -> None:
+    """v0.1 no pagina: avisa si la API indica que hay más páginas."""
+    total_pages = headers.get("X-WP-TotalPages")  # las cabeceras no distinguen mayúsculas
+    if total_pages is not None and total_pages.isdigit() and int(total_pages) > 1:
+        logger.warning("La API tiene %s páginas; v0.1 solo lee la primera", total_pages)
+
+
 def main() -> int:
     # En Windows la consola puede usar cp1252; forzamos UTF-8 para los acentos.
     sys.stderr.reconfigure(encoding="utf-8")
@@ -214,6 +243,8 @@ def main() -> int:
         logger.error("%s", exc)
         return 1
 
+    _warn_if_paginated(headers)
+
     try:
         products = parse_products(data)
     except InvalidProduct as exc:
@@ -224,6 +255,14 @@ def main() -> int:
     if not products:
         logger.error("Ningún producto válido")
         return 1
+
+    try:
+        path = export_json(products)
+    except OSError as exc:
+        logger.error("No se pudo escribir el JSON: %s", exc)
+        return 1
+
+    logger.info("Exportado en %s", path)
     return 0
 
 
