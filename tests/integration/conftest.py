@@ -1,0 +1,102 @@
+"""Fixtures de integración con PostgreSQL real (D13, D14, D15)."""
+import re
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL, Engine, make_url
+
+from app.config import ConfigError, get_database_url
+
+ROOT = Path(__file__).resolve().parents[2]
+_NAME_RE = re.compile(r"^[a-z0-9_]+$")
+
+
+def check_safety_barrier(test_url: str, dev_url: str) -> None:
+    """D14: valida nombres de base, no el texto de las URLs. Lanza RuntimeError."""
+    test_db = make_url(test_url).database or ""
+    dev_db = make_url(dev_url).database or ""
+    if not test_db.endswith("_test"):
+        raise RuntimeError(f"la base de pruebas {test_db!r} no termina en _test")
+    if dev_db.endswith("_test"):
+        raise RuntimeError(f"la base de desarrollo {dev_db!r} termina en _test")
+    if test_db == dev_db:
+        raise RuntimeError("las bases de desarrollo y de pruebas son la misma")
+
+
+def admin_engine(url: URL | str) -> Engine:
+    """Conexión administrativa a la base 'postgres' en AUTOCOMMIT."""
+    admin_url = make_url(url).set(database="postgres")
+    return create_engine(admin_url, isolation_level="AUTOCOMMIT")
+
+
+def create_database(url: URL | str, name: str) -> None:
+    assert _NAME_RE.match(name), name
+    admin = admin_engine(url)
+    try:
+        with admin.connect() as conn:
+            exists = conn.execute(
+                text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name}
+            ).scalar()
+            if not exists:
+                quoted = conn.dialect.identifier_preparer.quote(name)
+                conn.execute(text(f"CREATE DATABASE {quoted}"))
+    finally:
+        admin.dispose()
+
+
+def drop_database(url: URL | str, name: str) -> None:
+    assert _NAME_RE.match(name), name
+    admin = admin_engine(url)
+    try:
+        with admin.connect() as conn:
+            conn.execute(
+                text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE datname = :n AND pid <> pg_backend_pid()"
+                ),
+                {"n": name},
+            )
+            quoted = conn.dialect.identifier_preparer.quote(name)
+            conn.execute(text(f"DROP DATABASE IF EXISTS {quoted}"))
+    finally:
+        admin.dispose()
+
+
+def alembic_config(url: str) -> Config:
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.attributes["url"] = url
+    return cfg
+
+
+@pytest.fixture(scope="session")
+def test_url() -> str:
+    try:
+        return get_database_url("TEST_DATABASE_URL")
+    except ConfigError:
+        pytest.skip("TEST_DATABASE_URL no definida: pruebas de integración omitidas")
+
+
+@pytest.fixture(scope="session")
+def engine(test_url: str):
+    # D14: la barrera va antes de crear o vaciar nada.
+    try:
+        dev_url = get_database_url("DATABASE_URL")
+        check_safety_barrier(test_url, dev_url)
+    except (RuntimeError, ConfigError) as exc:
+        pytest.exit(f"Barrera de seguridad: {exc}", returncode=2)
+    # D13: si está definida y la base no responde, esto falla (no skip).
+    create_database(test_url, make_url(test_url).database)
+    command.upgrade(alembic_config(test_url), "head")
+    eng = create_engine(test_url, future=True)
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture
+def db(engine: Engine):
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE offers, products, stores RESTART IDENTITY CASCADE"))
+    return engine
