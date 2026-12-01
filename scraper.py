@@ -1,4 +1,4 @@
-"""GearWatch v0.1: obtiene productos de Import Music mediante la WooCommerce Store API."""
+"""GearWatch v0.2: obtiene productos de Import Music mediante la WooCommerce Store API."""
 
 from __future__ import annotations
 
@@ -23,9 +23,11 @@ logger = logging.getLogger("gearwatch")
 STORE_API_URL = "https://importmusic.ec/wp-json/wc/store/v1/products"
 CATEGORY_ID = 97  # pedaleras-efectos
 PER_PAGE = 100
+MAX_PAGES = 20  # tope de seguridad por si la cabecera llega mal
+PAGE_DELAY_SECONDS = 1.0  # pausa entre páginas para no cargar la tienda
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
-USER_AGENT = "GearWatch/0.1 (+personal learning project)"
+USER_AGENT = "GearWatch/0.2 (+personal learning project)"
 TIMEOUT = (10, 30)  # (conexión, lectura) en segundos
 MAX_ATTEMPTS = 4
 MAX_WAIT_SECONDS = 60.0
@@ -112,6 +114,62 @@ def fetch_json(url: str, params: dict[str, Any] | None = None) -> tuple[Any, req
         raise FetchError(url, "Respuesta no esperada", status)
 
     raise AssertionError("unreachable")
+
+
+class IncompleteCatalog(Exception):
+    """No se puede demostrar que se leyó el catálogo completo."""
+
+
+def _header_int(headers: Any, name: str, minimum: int) -> int | None:
+    """Lee una cabecera entera; None si falta, no es entera o es menor que `minimum`."""
+    value = headers.get(name)  # las cabeceras no distinguen mayúsculas
+    if value is None:
+        return None
+    value = value.strip()
+    if not value.isdigit() or int(value) < minimum:
+        return None
+    return int(value)
+
+
+def fetch_all_pages(url: str, params: dict[str, Any]) -> tuple[list[Any], int | None]:
+    """Recorre todas las páginas de la Store API.
+
+    Devuelve (elementos concatenados, X-WP-Total o None). Lanza IncompleteCatalog
+    si no puede demostrar que leyó el catálogo completo, y FetchError si falla una página.
+    """
+    per_page = params["per_page"]
+    items: list[Any] = []
+    total_pages = 1
+    expected_total = None
+    page = 1
+
+    while page <= total_pages:
+        if page > 1:
+            time.sleep(PAGE_DELAY_SECONDS)
+
+        data, headers = fetch_json(url, {**params, "page": page})
+        if not isinstance(data, list):
+            raise InvalidProduct(f"página {page}: se esperaba una lista, llegó {type(data).__name__}")
+        logger.info("Página %d/%d: %d elementos", page, total_pages, len(data))
+
+        if page == 1:
+            expected_total = _header_int(headers, "X-WP-Total", minimum=0)
+            declared = _header_int(headers, "X-WP-TotalPages", minimum=1)
+            if declared is not None:
+                if declared > MAX_PAGES:
+                    raise IncompleteCatalog(f"la API declara {declared} páginas; el tope es {MAX_PAGES}")
+                total_pages = declared
+            elif len(data) >= per_page:
+                raise IncompleteCatalog("falta X-WP-TotalPages y la página 1 está llena")
+            else:
+                logger.warning("Falta X-WP-TotalPages; la página 1 no está llena, se asume una sola página")
+        elif not data:
+            raise IncompleteCatalog(f"página {page} vacía antes del total declarado ({total_pages})")
+
+        items.extend(data)
+        page += 1
+
+    return items, expected_total
 
 
 @dataclass(frozen=True)
@@ -260,13 +318,6 @@ def export_json(products: list[Product], output_dir: Path = DATA_DIR) -> Path:
     return path
 
 
-def _warn_if_paginated(headers: Any) -> None:
-    """v0.1 no pagina: avisa si la API indica que hay más páginas."""
-    total_pages = headers.get("X-WP-TotalPages")  # las cabeceras no distinguen mayúsculas
-    if total_pages is not None and total_pages.isdigit() and int(total_pages) > 1:
-        logger.warning("La API tiene %s páginas; v0.1 solo lee la primera", total_pages)
-
-
 def main() -> int:
     # En Windows la consola puede usar cp1252; forzamos UTF-8 para los acentos.
     sys.stderr.reconfigure(encoding="utf-8")
@@ -274,20 +325,21 @@ def main() -> int:
     params = {"category": CATEGORY_ID, "per_page": PER_PAGE}
 
     try:
-        data, headers = fetch_json(STORE_API_URL, params)
+        data, expected_total = fetch_all_pages(STORE_API_URL, params)
+        products, _discarded = parse_products(data)
     except FetchError as exc:
         logger.error("%s", exc)
         return 1
-
-    _warn_if_paginated(headers)
-
-    try:
-        products, _discarded = parse_products(data)
+    except IncompleteCatalog as exc:
+        logger.error("Catálogo incompleto: %s", exc)
+        return 1
     except InvalidProduct as exc:
         logger.error("Respuesta con forma inesperada: %s", exc)
         return 1
 
     logger.info("%d productos válidos de %d recibidos", len(products), len(data))
+    if expected_total is not None and expected_total != len(data):
+        logger.warning("La API declaró %d productos y llegaron %d", expected_total, len(data))
     if not products:
         logger.error("Ningún producto válido")
         return 1
