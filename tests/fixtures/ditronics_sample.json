@@ -1,0 +1,140 @@
+{
+  "total": 36,
+  "items": [
+    {
+      "id": 46929,
+      "name": "BOSS DS-1X | Pedal de distorsión efecto de Guitarra",
+      "permalink": "https://ditronics.ec/shop/boss-ds-1x-pedal-de-distorsion-efecto-de-guitarra/",
+      "prices": {
+        "price": "24499",
+        "regular_price": "24499",
+        "sale_price": "24499",
+        "price_range": null,
+        "currency_code": "USD",
+        "currency_symbol": "$",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ",",
+        "currency_thousand_separator": ".",
+        "currency_prefix": "$",
+        "currency_suffix": ""
+      },
+      "is_in_stock": true,
+      "categories": [
+        {
+          "id": 303,
+          "name": "Pedales de Efectos",
+          "slug": "pedaleras",
+          "link": "https://ditronics.ec/Categoria-producto/instrumentos_musicales/guitarras-y-bajos/pedaleras/"
+        }
+      ]
+    },
+    {
+      "id": 42826,
+      "name": "Pedal Looper para Guitarra o Bajo | Hartke HL77",
+      "permalink": "https://ditronics.ec/shop/pedal-looper-para-guitarra-o-bajo-hartke-hl77/",
+      "prices": {
+        "price": "0",
+        "regular_price": "0",
+        "sale_price": "0",
+        "price_range": null,
+        "currency_code": "USD",
+        "currency_symbol": "$",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ",",
+        "currency_thousand_separator": ".",
+        "currency_prefix": "$",
+        "currency_suffix": ""
+      },
+      "is_in_stock": true,
+      "categories": [
+        {
+          "id": 303,
+          "name": "Pedales de Efectos",
+          "slug": "pedaleras",
+          "link": "https://ditronics.ec/Categoria-producto/instrumentos_musicales/guitarras-y-bajos/pedaleras/"
+        }
+      ]
+    },
+    {
+      "id": 32623,
+      "name": "BOSS Chorus Ensemble CE-5",
+      "permalink": "https://ditronics.ec/shop/boss-chorus-ensemble-ce-5/",
+      "prices": {
+        "price": "15450",
+        "regular_price": "15450",
+        "sale_price": "15450",
+        "price_range": null,
+        "currency_code": "USD",
+        "currency_symbol": "$",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ",",
+        "currency_thousand_separator": ".",
+        "currency_prefix": "$",
+        "currency_suffix": ""
+      },
+      "is_in_stock": true,
+      "categories": [
+        {
+          "id": 303,
+          "name": "Pedales de Efectos",
+          "slug": "pedaleras",
+          "link": "https://ditronics.ec/Categoria-producto/instrumentos_musicales/guitarras-y-bajos/pedaleras/"
+        }
+      ]
+    },
+    {
+      "id": 24437,
+      "name": "Nux MG-300 | Pedal de Guitarra Multiefectos",
+      "permalink": "https://ditronics.ec/shop/nux-mg-300-pedal-de-guitarra-multiefectos/",
+      "prices": {
+        "price": "14998",
+        "regular_price": "14998",
+        "sale_price": "14998",
+        "price_range": null,
+        "currency_code": "USD",
+        "currency_symbol": "$",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ",",
+        "currency_thousand_separator": ".",
+        "currency_prefix": "$",
+        "currency_suffix": ""
+      },
+      "is_in_stock": false,
+      "categories": [
+        {
+          "id": 303,
+          "name": "Pedales de Efectos",
+          "slug": "pedaleras",
+          "link": "https://ditronics.ec/Categoria-producto/instrumentos_musicales/guitarras-y-bajos/pedaleras/"
+        }
+      ]
+    },
+    {
+      "id": 17021,
+      "name": "ZOOM  X1on &#8211; Pedal de Efectos Para Guitarra",
+      "permalink": "https://ditronics.ec/shop/zoom-x1on/",
+      "prices": {
+        "price": "11926",
+        "regular_price": "11926",
+        "sale_price": "11926",
+        "price_range": null,
+        "currency_code": "USD",
+        "currency_symbol": "$",
+        "currency_minor_unit": 2,
+        "currency_decimal_separator": ",",
+        "currency_thousand_separator": ".",
+        "currency_prefix": "$",
+        "currency_suffix": ""
+      },
+      "is_in_stock": false,
+      "categories": [
+        {
+          "id": 303,
+          "name": "Pedales de Efectos",
+          "slug": "pedaleras",
+          "link": "https://ditronics.ec/Categoria-producto/instrumentos_musicales/guitarras-y-bajos/pedaleras/"
+        }
+      ]
+    }
+  ]
+}
