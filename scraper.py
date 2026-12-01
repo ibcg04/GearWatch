@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import html
 import logging
 import random
 import time
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 
@@ -106,6 +110,97 @@ def fetch_json(url: str, params: dict[str, Any] | None = None) -> tuple[Any, req
     raise AssertionError("unreachable")
 
 
+@dataclass(frozen=True)
+class Product:
+    id: int
+    name: str
+    price: str  # Decimal serializado, p. ej. "2972.43"
+    currency: str
+    url: str
+    in_stock: bool
+
+
+class InvalidProduct(ValueError):
+    """Un elemento de la API no cumple el contrato de Product."""
+
+
+def to_price(prices: Any) -> tuple[str, str]:
+    """Convierte el bloque `prices` de la Store API en (precio, moneda).
+
+    La API da el precio en unidades menores ("297243") y cuántos decimales
+    tiene la moneda (2), así que 297243 / 10**2 = 2972.43. Sin float.
+    """
+    if not isinstance(prices, dict):
+        raise InvalidProduct("falta 'prices'")
+
+    raw = prices.get("price")
+    minor_unit = prices.get("currency_minor_unit")
+    currency = prices.get("currency_code")
+
+    if not isinstance(raw, str) or not raw.isdigit():
+        raise InvalidProduct(f"precio no numérico: {raw!r}")
+    if not isinstance(minor_unit, int) or isinstance(minor_unit, bool) or minor_unit < 0:
+        raise InvalidProduct(f"currency_minor_unit inválido: {minor_unit!r}")
+    if not isinstance(currency, str) or not currency:
+        raise InvalidProduct("falta currency_code")
+
+    amount = Decimal(raw) / (Decimal(10) ** minor_unit)
+    if amount <= 0:
+        raise InvalidProduct(f"precio no positivo: {amount}")
+
+    quantum = Decimal(1).scaleb(-minor_unit)  # 2 -> Decimal("0.01")
+    return str(amount.quantize(quantum)), currency
+
+
+def _valid_url(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    parts = urlsplit(value)
+    return parts.scheme in ("http", "https") and bool(parts.netloc)
+
+
+def to_product(item: Any) -> Product:
+    """Valida un elemento de la API y lo convierte en Product."""
+    if not isinstance(item, dict):
+        raise InvalidProduct("el elemento no es un objeto")
+
+    product_id = item.get("id")
+    if not isinstance(product_id, int) or isinstance(product_id, bool):
+        raise InvalidProduct(f"id inválido: {product_id!r}")
+
+    name = item.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise InvalidProduct("nombre vacío")
+
+    url = item.get("permalink")
+    if not _valid_url(url):
+        raise InvalidProduct(f"URL inválida: {url!r}")
+
+    in_stock = item.get("is_in_stock")
+    if not isinstance(in_stock, bool):
+        raise InvalidProduct(f"is_in_stock inválido: {in_stock!r}")
+
+    price, currency = to_price(item.get("prices"))
+
+    # WooCommerce devuelve el nombre con entidades HTML (&amp;, &#8211;...).
+    return Product(product_id, html.unescape(name).strip(), price, currency, url, in_stock)
+
+
+def parse_products(data: Any) -> list[Product]:
+    """Convierte la respuesta de la API en productos válidos; descarta y registra los inválidos."""
+    if not isinstance(data, list):
+        raise InvalidProduct(f"se esperaba una lista, llegó {type(data).__name__}")
+
+    products: list[Product] = []
+    for index, item in enumerate(data):
+        try:
+            products.append(to_product(item))
+        except InvalidProduct as exc:
+            item_id = item.get("id") if isinstance(item, dict) else None
+            logger.warning("Producto descartado (posición %d, id=%s): %s", index, item_id, exc)
+    return products
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     params = {"category": CATEGORY_ID, "per_page": PER_PAGE}
@@ -116,8 +211,16 @@ def main() -> int:
         logger.error("%s", exc)
         return 1
 
-    count = len(data) if isinstance(data, list) else 0
-    logger.info("Recibidos %d elementos (X-WP-Total=%s)", count, headers.get("X-WP-Total"))
+    try:
+        products = parse_products(data)
+    except InvalidProduct as exc:
+        logger.error("Respuesta con forma inesperada: %s", exc)
+        return 1
+
+    logger.info("%d productos válidos de %d recibidos", len(products), len(data))
+    if not products:
+        logger.error("Ningún producto válido")
+        return 1
     return 0
 
 
