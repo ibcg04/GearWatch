@@ -1,4 +1,4 @@
-"""GearWatch v0.1: obtiene productos de Import Music mediante la WooCommerce Store API."""
+"""GearWatch v0.2: obtiene productos de Import Music mediante la WooCommerce Store API."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import random
 import sys
 import time
 import json
+import os
+import tempfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -23,9 +25,11 @@ logger = logging.getLogger("gearwatch")
 STORE_API_URL = "https://importmusic.ec/wp-json/wc/store/v1/products"
 CATEGORY_ID = 97  # pedaleras-efectos
 PER_PAGE = 100
+MAX_PAGES = 20  # tope de seguridad por si la cabecera llega mal
+PAGE_DELAY_SECONDS = 1.0  # pausa entre páginas para no cargar la tienda
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
-USER_AGENT = "GearWatch/0.1 (+personal learning project)"
+USER_AGENT = "GearWatch/0.2 (+personal learning project)"
 TIMEOUT = (10, 30)  # (conexión, lectura) en segundos
 MAX_ATTEMPTS = 4
 MAX_WAIT_SECONDS = 60.0
@@ -114,6 +118,61 @@ def fetch_json(url: str, params: dict[str, Any] | None = None) -> tuple[Any, req
     raise AssertionError("unreachable")
 
 
+class IncompleteCatalog(Exception):
+    """No se puede demostrar que se leyó el catálogo completo."""
+
+
+def _header_int(headers: Any, name: str, minimum: int) -> int | None:
+    """Lee una cabecera entera; None si falta, no es entera o es menor que `minimum`."""
+    value = headers.get(name)  # las cabeceras no distinguen mayúsculas
+    if value is None:
+        return None
+    value = value.strip()
+    if not value.isdigit() or int(value) < minimum:
+        return None
+    return int(value)
+
+
+def fetch_all_pages(url: str, params: dict[str, Any]) -> tuple[list[Any], int | None]:
+    """Recorre todas las páginas de la Store API.
+
+    Devuelve (elementos concatenados, X-WP-Total o None). Lanza IncompleteCatalog
+    si no puede demostrar que leyó el catálogo completo, y FetchError si falla una página.
+    """
+    per_page = params["per_page"]
+    items: list[Any] = []
+    total_pages = 1
+    expected_total = None
+    page = 1
+
+    while page <= total_pages:
+        if page > 1:
+            time.sleep(PAGE_DELAY_SECONDS)
+
+        data, headers = fetch_json(url, {**params, "page": page})
+        if not isinstance(data, list):
+            raise InvalidProduct(f"página {page}: se esperaba una lista, llegó {type(data).__name__}")
+        if page == 1:
+            expected_total = _header_int(headers, "X-WP-Total", minimum=0)
+            declared = _header_int(headers, "X-WP-TotalPages", minimum=1)
+            if declared is not None:
+                if declared > MAX_PAGES:
+                    raise IncompleteCatalog(f"la API declara {declared} páginas; el tope es {MAX_PAGES}")
+                total_pages = declared
+            elif len(data) >= per_page:
+                raise IncompleteCatalog("falta X-WP-TotalPages y la página 1 está llena")
+            else:
+                logger.warning("Falta X-WP-TotalPages; la página 1 no está llena, se asume una sola página")
+        elif not data:
+            raise IncompleteCatalog(f"página {page} vacía antes del total declarado ({total_pages})")
+
+        logger.info("Página %d/%d: %d elementos", page, total_pages, len(data))
+        items.extend(data)
+        page += 1
+
+    return items, expected_total
+
+
 @dataclass(frozen=True)
 class Product:
     id: int
@@ -122,6 +181,15 @@ class Product:
     currency: str
     url: str
     in_stock: bool
+    categories: tuple[str, ...]  # slugs de WooCommerce; se exporta como lista JSON
+
+
+@dataclass(frozen=True)
+class Discarded:
+    """Elemento de la API excluido por no cumplir el contrato de Product."""
+
+    id: int | None
+    reason: str
 
 
 class InvalidProduct(ValueError):
@@ -163,6 +231,26 @@ def _valid_url(value: Any) -> bool:
     return parts.scheme in ("http", "https") and bool(parts.netloc)
 
 
+def to_categories(value: Any) -> tuple[str, ...]:
+    """Extrae los slugs de `categories`; ignora lo que no tenga forma válida.
+
+    Las categorías son informativas: nunca descartan un producto.
+    """
+    if not isinstance(value, list):
+        return ()
+    slugs = (c.get("slug") for c in value if isinstance(c, dict))
+    return tuple(s for s in slugs if isinstance(s, str) and s.strip())
+
+
+def _item_id(item: Any) -> int | None:
+    """Id del elemento si es un int real (no bool); si no, None."""
+    if isinstance(item, dict):
+        value = item.get("id")
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return None
+
+
 def to_product(item: Any) -> Product:
     """Valida un elemento de la API y lo convierte en Product."""
     if not isinstance(item, dict):
@@ -187,27 +275,45 @@ def to_product(item: Any) -> Product:
     price, currency = to_price(item.get("prices"))
 
     # WooCommerce devuelve el nombre con entidades HTML (&amp;, &#8211;...).
-    return Product(product_id, html.unescape(name).strip(), price, currency, url, in_stock)
+    categories = to_categories(item.get("categories"))
+
+    return Product(product_id, html.unescape(name).strip(), price, currency, url, in_stock, categories)
 
 
-def parse_products(data: Any) -> list[Product]:
-    """Convierte la respuesta de la API en productos válidos; descarta y registra los inválidos."""
+def parse_products(data: Any) -> tuple[list[Product], list[Discarded]]:
+    """Convierte la respuesta de la API en (productos válidos, descartados).
+
+    Los inválidos no detienen el proceso: se registran y se devuelven aparte.
+    """
     if not isinstance(data, list):
         raise InvalidProduct(f"se esperaba una lista, llegó {type(data).__name__}")
 
     products: list[Product] = []
+    discarded: list[Discarded] = []
     for index, item in enumerate(data):
         try:
             products.append(to_product(item))
         except InvalidProduct as exc:
-            item_id = item.get("id") if isinstance(item, dict) else None
+            item_id = _item_id(item)
             logger.warning("Producto descartado (posición %d, id=%s): %s", index, item_id, exc)
-    return products
+            discarded.append(Discarded(item_id, str(exc)))
+    return products, discarded
 
 
-def export_json(products: list[Product], output_dir: Path = DATA_DIR) -> Path:
-    """Escribe los productos en data/products_<timestamp>.json y devuelve la ruta."""
-    scraped_at = datetime.now(timezone.utc)
+def export_json(
+    products: list[Product],
+    discarded: list[Discarded],
+    received: int,
+    expected_total: int | None,
+    output_dir: Path = DATA_DIR,
+    now: datetime | None = None,
+) -> Path:
+    """Escribe data/products_<timestamp>.json de forma atómica y devuelve la ruta.
+
+    Se escribe primero en un temporal único del mismo directorio y luego se
+    renombra con os.replace: el archivo final nunca queda a medio escribir.
+    """
+    scraped_at = now or datetime.now(timezone.utc)
     output_dir.mkdir(parents=True, exist_ok=True)
     # Microsegundos en el nombre: dos ejecuciones seguidas no se pisan.
     path = output_dir / f"products_{scraped_at:%Y%m%d_%H%M%S%f}.json"
@@ -216,19 +322,23 @@ def export_json(products: list[Product], output_dir: Path = DATA_DIR) -> Path:
         "source": STORE_API_URL,
         "category": CATEGORY_ID,
         "scraped_at": scraped_at.isoformat(),
+        "expected_total": expected_total,
+        "received": received,
         "count": len(products),
+        "discarded": [asdict(d) for d in discarded],
         "products": [asdict(p) for p in products],
     }
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+    fd, tmp_name = tempfile.mkstemp(dir=output_dir, prefix=".products_", suffix=".tmp")
+    try:
+        # fdopen se encarga de cerrar el descriptor; en Windows hay que cerrarlo antes de os.replace.
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_name, path)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
     return path
-
-
-def _warn_if_paginated(headers: Any) -> None:
-    """v0.1 no pagina: avisa si la API indica que hay más páginas."""
-    total_pages = headers.get("X-WP-TotalPages")  # las cabeceras no distinguen mayúsculas
-    if total_pages is not None and total_pages.isdigit() and int(total_pages) > 1:
-        logger.warning("La API tiene %s páginas; v0.1 solo lee la primera", total_pages)
 
 
 def main() -> int:
@@ -238,26 +348,27 @@ def main() -> int:
     params = {"category": CATEGORY_ID, "per_page": PER_PAGE}
 
     try:
-        data, headers = fetch_json(STORE_API_URL, params)
+        data, expected_total = fetch_all_pages(STORE_API_URL, params)
+        products, discarded = parse_products(data)
     except FetchError as exc:
         logger.error("%s", exc)
         return 1
-
-    _warn_if_paginated(headers)
-
-    try:
-        products = parse_products(data)
+    except IncompleteCatalog as exc:
+        logger.error("Catálogo incompleto: %s", exc)
+        return 1
     except InvalidProduct as exc:
         logger.error("Respuesta con forma inesperada: %s", exc)
         return 1
 
     logger.info("%d productos válidos de %d recibidos", len(products), len(data))
+    if expected_total is not None and expected_total != len(data):
+        logger.warning("La API declaró %d productos y llegaron %d", expected_total, len(data))
     if not products:
         logger.error("Ningún producto válido")
         return 1
 
     try:
-        path = export_json(products)
+        path = export_json(products, discarded, len(data), expected_total)
     except OSError as exc:
         logger.error("No se pudo escribir el JSON: %s", exc)
         return 1

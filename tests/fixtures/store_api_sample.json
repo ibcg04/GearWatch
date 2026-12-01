@@ -4,6 +4,26 @@
     "name": "Procesador de Guitarra Profesional Line 6 Helix Stadium XL Floor",
     "permalink": "https://importmusic.ec/producto/line-6-helix-stadium-xl-floor-procesador-guitarra-profesional-pedalera-multiefectos-line-6-modelador-de-amplificadores-guitarra-efectos-guitarra-profesional-helix-line-6-precio-pedalera-premium-guitar/",
     "is_in_stock": true,
+    "categories": [
+      {
+        "id": 16,
+        "name": "INSTRUMENTOS MUSICALES",
+        "slug": "instrumentos-musicales",
+        "link": "https://importmusic.ec/categoria-producto/instrumentos-musicales/"
+      },
+      {
+        "id": 217,
+        "name": "LINE 6",
+        "slug": "line-6",
+        "link": "https://importmusic.ec/categoria-producto/marcas/line-6/"
+      },
+      {
+        "id": 97,
+        "name": "PEDALERAS / EFECTOS",
+        "slug": "pedaleras-efectos",
+        "link": "https://importmusic.ec/categoria-producto/instrumentos-musicales/pedaleras-efectos/"
+      }
+    ],
     "prices": {
       "price": "297243",
       "regular_price": "297243",
@@ -23,6 +43,20 @@
     "name": "PEDAL DE EFECTOS LINE 6 HX STOMP XL",
     "permalink": "https://importmusic.ec/producto/pago-en-efectivo-34/",
     "is_in_stock": true,
+    "categories": [
+      {
+        "id": 217,
+        "name": "LINE 6",
+        "slug": "line-6",
+        "link": "https://importmusic.ec/categoria-producto/marcas/line-6/"
+      },
+      {
+        "id": 97,
+        "name": "PEDALERAS / EFECTOS",
+        "slug": "pedaleras-efectos",
+        "link": "https://importmusic.ec/categoria-producto/instrumentos-musicales/pedaleras-efectos/"
+      }
+    ],
     "prices": {
       "price": "91100",
       "regular_price": "91100",
@@ -42,6 +76,32 @@
     "name": "PEDAL HARTKE BASS LOOPER HL77",
     "permalink": "https://importmusic.ec/producto/pedal-hartke-bass-looper-hl77/",
     "is_in_stock": true,
+    "categories": [
+      {
+        "id": 62,
+        "name": "ACCESORIOS",
+        "slug": "accesorios-instrumentos-musicales",
+        "link": "https://importmusic.ec/categoria-producto/instrumentos-musicales/accesorios-instrumentos-musicales/"
+      },
+      {
+        "id": 220,
+        "name": "HARTKE",
+        "slug": "hartke",
+        "link": "https://importmusic.ec/categoria-producto/marcas/hartke/"
+      },
+      {
+        "id": 16,
+        "name": "INSTRUMENTOS MUSICALES",
+        "slug": "instrumentos-musicales",
+        "link": "https://importmusic.ec/categoria-producto/instrumentos-musicales/"
+      },
+      {
+        "id": 97,
+        "name": "PEDALERAS / EFECTOS",
+        "slug": "pedaleras-efectos",
+        "link": "https://importmusic.ec/categoria-producto/instrumentos-musicales/pedaleras-efectos/"
+      }
+    ],
     "prices": {
       "price": "0",
       "regular_price": "0",
