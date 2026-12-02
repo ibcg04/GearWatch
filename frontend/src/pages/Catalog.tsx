@@ -13,7 +13,6 @@ export const CATEGORY_LABELS: Record<string, string> = {
   pedaleras: "Pedaleras",
   cables: "Cables",
   accesorios: "Accesorios",
-  forros: "Forros",
 };
 const FILTERS = ["q", "brand", "category", "min_price", "max_price", "in_stock", "sort"] as const;
 const SORTS: [string, string][] = [

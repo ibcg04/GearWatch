@@ -30,7 +30,7 @@ from app.taxonomy import CATEGORIES, classify, tokens
     ("PEDALTRAIN – Metro 20 – 50 x 20 CM – Hard Case", [], "pedaleras"),
     ("Nux MG-50LI WH | Pedal Multiefectos para Guitarra", ["pedaleras"], "pedaleras"),
     ("Boss ME-80 | Pedal multiefecto", [], "pedaleras"),
-    # cables, correas, forros
+    # cables y accesorios (correas y forros incluidos)
     ("Cable para instrumento 3m Fender", [], "cables"),
     ("Evidence Audio – SIS PLUG – Conector para Pedales", [], "cables"),
     ("Correa para guitarra Levy's M8", [], "accesorios"),
@@ -45,8 +45,8 @@ from app.taxonomy import CATEGORIES, classify, tokens
     ("EPIPHONE Les Paul Standard 60s w/bag Cobra Burst", ["guitarras-electricas-1018"], "guitarras"),
     ("GUITARRA ELECTROCLASICA 39 ENGLAND LEGENDS C/ESTUCHE SET DE CUERDAS", [], "guitarras"),
     ("FENDER Standard Telecaster | Olympic White", ["guitarras-1018"], "guitarras"),
-    ("Funda para guitarra acústica Gator", [], "forros"),
-    ("MONO – SLEEVE GUITAR BLACK – Bolso para Guitarra Eléctrica", [], "forros"),
+    ("Funda para guitarra acústica Gator", [], "accesorios"),
+    ("MONO – SLEEVE GUITAR BLACK – Bolso para Guitarra Eléctrica", [], "accesorios"),
 ])
 def test_classify_real_names(name, cats, expected):
     assert classify(name, cats) == expected
@@ -79,4 +79,4 @@ def test_slug_fallback_and_vocabulary():
     assert classify("SCHECTER Hellraiser Hybrid PT-7", ["guitarras-electricas"]) == "guitarras"
     assert classify("Producto sin pistas", ["otra"]) is None
     assert tokens("Guitarra Eléctrica ÁÉÍ") == ["guitarra", "electrica", "aei"]
-    assert len(CATEGORIES) == 7
+    assert len(CATEGORIES) == 6

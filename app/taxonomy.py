@@ -1,7 +1,7 @@
 """Taxonomía propia de GearWatch (v1.2, D3, D12).
 
-`classify(name, source_categories)` devuelve una de las siete clases o None.
-(v1.3: «correas» pasó a «accesorios», que también incluye soportes de guitarra.)
+`classify(name, source_categories)` devuelve una de las seis clases o None.
+(v1.3: «correas» y «forros» pasaron a «accesorios», que también incluye soportes de guitarra.)
 Reglas exactas por tokens: el texto se pasa a minúsculas, se le quitan los acentos
 y se parte en tokens alfanuméricos; una regla casa solo con tokens (o secuencias
 de tokens) completos, nunca con subcadenas.
@@ -11,9 +11,9 @@ from __future__ import annotations
 import re
 import unicodedata
 
-# v1.3: «correas» se amplía a «accesorios» (correas, seguros, soportes, afinadores, capos).
-CATEGORIES = ("guitarras", "amplificadores", "pedales", "pedaleras", "cables", "accesorios",
-              "forros")
+# v1.3: «accesorios» reúne correas, seguros, soportes, afinadores, capos y forros
+# (fundas, estuches, gig bags).
+CATEGORIES = ("guitarras", "amplificadores", "pedales", "pedaleras", "cables", "accesorios")
 
 LABELS = {
     "guitarras": "Guitarras",
@@ -22,7 +22,6 @@ LABELS = {
     "pedaleras": "Pedaleras",
     "cables": "Cables",
     "accesorios": "Accesorios",
-    "forros": "Forros",
 }
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
@@ -70,7 +69,7 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     # Soportes: solo si son para guitarra/bajo (ver `_needs_string_instrument`).
     ("soportes", ("soporte", "soportes", "pedestal", "pedestales", "stand", "stands", "colgador",
                   "colgadores", "hanger", "wall mount", "gancho")),
-    ("forros", ("forro", "forros", "funda", "fundas", "estuche", "estuches", "gig bag", "gigbag",
+    ("accesorios", ("forro", "forros", "funda", "fundas", "estuche", "estuches", "gig bag", "gigbag",
                 "case", "hard case", "bag", "maleta", "bolso")),
     ("pedaleras", ("pedalera", "pedaleras", "multiefecto", "multiefectos", "multi efecto",
                    "multi efectos", "multi effects", "multi effect", "procesador", "processor",
@@ -115,8 +114,8 @@ _SLUG_MAP = {
     "procesador-multiefectos": "pedaleras",
     "cables": "cables", "cable-instrumento": "cables",
     "correas": "accesorios", "correa-de-guitarra": "accesorios",
-    "estuches": "forros", "estuche-de-guitarra-electrica": "forros",
-    "estuche-de-guitarra-acustica-clasica": "forros",
+    "estuches": "accesorios", "estuche-de-guitarra-electrica": "accesorios",
+    "estuche-de-guitarra-acustica-clasica": "accesorios",
     # v1.3: Mas Musika y EQMusic (los slugs de Mas Musika terminan en «-<id>», ver `_slug`)
     "guitarras-acusticas-electroacusticas": "guitarras", "guitarras-clasicas": "guitarras",
     "guitarras-electroclasicas": "guitarras", "guitarras-electricas-inteligentes": "guitarras",
@@ -130,9 +129,9 @@ _SLUG_MAP = {
     "multiefectos-para-guitarra-electroacustica": "pedaleras",
     "multiefectos-inteligentes": "pedaleras",
     "cables-para-instrumento": "cables",
-    "bolsos-y-estuches": "forros", "bolsos-para-guitarra-electrica": "forros",
-    "bolsos-para-guitarra-clasica": "forros", "estuches-para-guitarra": "forros",
-    "estuches-de-guitarra": "forros", "estuches-para-pedal": "forros", "bolsos-de-guitarra": "forros",
+    "bolsos-y-estuches": "accesorios", "bolsos-para-guitarra-electrica": "accesorios",
+    "bolsos-para-guitarra-clasica": "accesorios", "estuches-para-guitarra": "accesorios",
+    "estuches-de-guitarra": "accesorios", "estuches-para-pedal": "accesorios", "bolsos-de-guitarra": "accesorios",
     "stands-para-guitarra-y-bajo": "accesorios", "stands-de-guitarra-y-bajo": "accesorios",
     "stands-de-pie-para-guitarra-y-bajo": "accesorios", "pedestales-para-guitarra": "accesorios",
     "seguros-de-correa-de-guitarra": "accesorios", "aseguradores-de-correa": "accesorios",
