@@ -66,6 +66,14 @@ export default function ProductDetail() {
           </tbody>
         </table>
       )}
+      {(comparison.data.unlisted_offers ?? []).length > 0 && (
+        <p className="muted small">
+          Ya no publicadas:{" "}
+          {comparison.data.unlisted_offers!
+            .map((o) => `${o.store.name} (último precio ${formatMoney(o.current_price, o.currency)})`)
+            .join(", ")}
+        </p>
+      )}
       {others.length > 0 && (
         <p className="muted small">
           Otras monedas: {others.map((o) => `${o.store.name} ${formatMoney(o.current_price, o.currency)}`).join(", ")}
