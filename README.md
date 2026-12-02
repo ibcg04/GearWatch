@@ -175,3 +175,13 @@ Con `docker-compose.prod.yml` y datos reales: la primera corrida (código previo
 ### Verificación real (2026-12-02)
 
 756 productos publicados de 3 tiendas, todos clasificados (guitarras 384, amplificadores 129, cables 92, pedales 68, forros 39, pedaleras 27, correas 17); 25 productos ya se comparan entre tiendas. Detalle en `docs/evidence/v1.2-catalog.json`.
+
+## Más tiendas (v1.3)
+
+- Nuevas fuentes activas: **Mas Musika** y **EQMusic** (Guayaquil). Sus términos se revisaron **antes** de consultar el catálogo (`docs/sources/masmusika.md`, `docs/sources/eqmusic.md`).
+- Activas: Import Music, Ditronics, EcMusika, Mas Musika y EQMusic. Desactivadas por sus términos: AudioPro Music y Distrimusic.
+- Una prueba comprueba que la CSP de nginx permite las imágenes de todas las tiendas activas (v1.2 olvidó la de EcMusika).
+
+### Verificación real (2026-12-02)
+
+1 359 productos de 5 tiendas: guitarras 771, amplificadores 169, cables 125, pedales 98, correas 83, forros 75, pedaleras 37. 50 productos se comparan entre 2 o más tiendas y 5 entre 3.
