@@ -137,6 +137,6 @@ button.link { background: none; border: none; color: var(--muted); padding: 0; b
 .logo svg { flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
 .logo-text { display: flex; flex-direction: column; line-height: 1.05; }
 .logo-word { font-family: ui-serif, Georgia, "Times New Roman", serif; font-weight: 700; font-size: 1.45rem; color: #f8efe3; letter-spacing: 0.01em; }
-.logo-tagline { font-size: 0.7rem; font-weight: 400; color: #ecd5dd; letter-spacing: 0.04em; }
+.logo-tagline { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.7rem; font-weight: 400; color: #ecd5dd; letter-spacing: 0.04em; }
 @media (max-width: 560px) { .logo-tagline { display: none; } }
 .logo-accent { color: #e2b765; }
