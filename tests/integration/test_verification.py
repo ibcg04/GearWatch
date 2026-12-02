@@ -84,7 +84,7 @@ def test_only_verified_users_get_price_alerts_and_mixed_outbox(client, db):
     mailer = ConsoleMailer()
     assert deliver(db, mailer).sent == 2  # verify + price_alert en la misma pasada
     assert sorted(m.subject.split(":")[0] for m in mailer.outbox) == [
-        "Bajó de precio", "Confirma tu correo en GearWatch"]
+        "Bajó de precio", "Confirma tu correo en RiffScout"]
 
 
 def test_kind_check_constraints(db):

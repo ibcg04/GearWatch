@@ -21,7 +21,7 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <NavLink to="/" className="brand" aria-label="GearWatch, inicio">
+        <NavLink to="/" className="brand" aria-label="RiffScout, inicio">
           <Logo />
         </NavLink>
         <nav aria-label="Principal">

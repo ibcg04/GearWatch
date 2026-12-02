@@ -1,31 +1,42 @@
-/** v1.4: logo de GearWatch. Púa de guitarra (el equipo) con la esfera de un reloj
- * (vigilar precios) y una flecha hacia abajo (el precio que baja). Misma forma que
+/** v1.4: logo de RiffScout. Una lupa de explorador cuyo mango es el mástil de una
+ * guitarra (con trastes y clavijero) y cuyo lente guarda una púa. Misma forma que
  * `public/favicon.svg`. */
 export function LogoMark({ size = 32, onDark = false }: { size?: number; onDark?: boolean }) {
-  const pick = "M32 61C21 51 5 33 5 20.5 5 9 17.5 3 32 3s27 6 27 17.5C59 33 43 51 32 61Z";
-  // Sobre la barra vino se invierte: púa crema y reloj vino, para que no se pierda.
-  const body = onDark ? "#f8efe3" : "#6b1e3a";
-  const dial = onDark ? "#6b1e3a" : "#f3dcae";
+  // Sobre la barra vino se invierte el lente: crema con la púa en vino.
+  const lens = onDark ? "#f8efe3" : "#6b1e3a";
+  const pick = onDark ? "#6b1e3a" : "#f3dcae";
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-      <path d={pick} fill={body} />
-      <path d={pick} fill="none" stroke="#b5832f" strokeWidth="2.5" />
-      <circle cx="32" cy="23" r="13" fill="none" stroke={dial} strokeWidth="3" />
-      <path d="M32 23V14M32 23l7 5" fill="none" stroke={dial} strokeWidth="3" strokeLinecap="round" />
-      <circle cx="32" cy="23" r="2.6" fill="#b5832f" />
-      <path d="M26 44l6 5 6-5" fill="none" stroke="#b5832f" strokeWidth="2.6"
-            strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="translate(25 25) rotate(-45)">
+        <rect x="-3.8" y="17" width="7.6" height="16" rx="1" fill="#b5832f" />
+        <path d="M-3.8 22h7.6M-3.8 27h7.6" stroke="#6b1e3a" strokeWidth="1.7" />
+        <rect x="-6.5" y="32" width="13" height="11" rx="3.2" fill="#6b1e3a" stroke="#b5832f"
+              strokeWidth="2.2" />
+        <circle cx="-8.2" cy="35.5" r="2" fill="#b5832f" />
+        <circle cx="8.2" cy="35.5" r="2" fill="#b5832f" />
+        <circle cx="-8.2" cy="40" r="2" fill="#b5832f" />
+        <circle cx="8.2" cy="40" r="2" fill="#b5832f" />
+      </g>
+      <circle cx="25" cy="25" r="19" fill={lens} stroke="#b5832f" strokeWidth="4.5" />
+      <path d="M25 38c-4.6-4.2-10-10.8-10-15.5 0-4.6 4.5-7 10-7s10 2.4 10 7c0 4.7-5.4 11.3-10 15.5Z"
+            fill={pick} />
     </svg>
   );
 }
 
-/** Ícono + nombre. «Gear» en crema y «Watch» en latón sobre la barra vino. */
+export const BRAND = "RiffScout";
+export const TAGLINE = "Explorador de instrumentos y ofertas";
+
+/** Ícono + nombre + lema. «Riff» en crema y «Scout» en latón sobre la barra vino. */
 export default function Logo() {
   return (
     <span className="logo">
-      <LogoMark size={34} onDark />
-      <span className="logo-word">
-        Gear<span className="logo-accent">Watch</span>
+      <LogoMark size={40} onDark />
+      <span className="logo-text">
+        <span className="logo-word">
+          Riff<span className="logo-accent">Scout</span>
+        </span>
+        <span className="logo-tagline">{TAGLINE}</span>
       </span>
     </span>
   );

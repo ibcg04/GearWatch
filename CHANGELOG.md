@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada versión está en `docs/plans/`.
 
+## [Sin publicar]
+
+### Cambiado
+- **La marca pasa a llamarse RiffScout — «Explorador de instrumentos y ofertas»**, con logo nuevo: una lupa cuyo mango es el mástil de una guitarra y cuyo lente guarda una púa. El repositorio, el User-Agent y los nombres internos conservan «gearwatch».
+- Categorías propias: guitarras, amplificadores, pedales, pedaleras, cables y accesorios (correas, forros, soportes, afinadores, capos).
+- Tiendas activas: Import Music, Ditronics, EcMusika, Mas Musika y EQMusic.
+
 ## [1.0.0] — 2026-12-02
 
 ### Añadido
