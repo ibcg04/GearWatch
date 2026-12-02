@@ -4,7 +4,7 @@ import { ApiError, formatMoney, getJson, query } from "./api";
 afterEach(() => vi.unstubAllGlobals());
 
 function stubFetch(impl: () => Promise<Response>) {
-  const fn = vi.fn(impl);
+  const fn = vi.fn((_url: string) => impl());
   vi.stubGlobal("fetch", fn);
   return fn;
 }
