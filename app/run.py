@@ -1,6 +1,6 @@
 """Ejecuta las fuentes una vez, aisladas entre sí y con registro de cada corrida (v0.5, D10).
 
-Uso: python -m app.run [--source slug ...]
+Uso: python -m app.run [--source slug ...] [--every MINUTOS]
 
 Ciclo de cada fuente, sin mantener el lock global salvo dentro de `ingest()`:
   1. se inserta `source_runs` en estado `running` y se hace commit (transacción propia);
@@ -14,6 +14,7 @@ import argparse
 import logging
 import re
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -192,12 +193,53 @@ def run_all(
     return [run_source(engine, s, collector) for s in sources]
 
 
+MIN_EVERY_MINUTES = 60
+
+
+def _print_results(results: list[SourceResult]) -> bool:
+    for r in results:
+        extra = f" {r.report}" if r.report else (f" {r.detail}" if r.detail else "")
+        print(f"{r.slug}: {r.status}{extra}", flush=True)
+    return all(r.status in ("ok", "skipped") for r in results)
+
+
+def loop(
+    engine: Engine,
+    sources: list[SourceConfig],
+    every_minutes: int,
+    *,
+    iterations: int | None = None,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+    collector: Callable[[SourceConfig], Export] = collect,
+) -> None:
+    """D10: el intervalo cuenta desde el inicio de cada corrida; un fallo no detiene el bucle."""
+    if every_minutes < MIN_EVERY_MINUTES:
+        raise ValueError(f"el intervalo mínimo es {MIN_EVERY_MINUTES} minutos")
+    period = every_minutes * 60
+    done = 0
+    while iterations is None or done < iterations:
+        started = clock()
+        try:
+            _print_results(run_all(engine, sources, collector))
+        except Exception as exc:  # run_all ya aísla fuentes; esto es una red de seguridad
+            logger.error("iteración fallida: %s", sanitize_error(f"{type(exc).__name__}: {exc}"))
+        done += 1
+        if iterations is not None and done >= iterations:
+            break
+        sleep(max(0.0, period - (clock() - started)))
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    parser = argparse.ArgumentParser(description="Ejecuta las fuentes configuradas una vez.")
+    parser = argparse.ArgumentParser(description="Ejecuta las fuentes configuradas.")
     parser.add_argument("--source", action="append", choices=sorted(SOURCES),
                         help="fuente a ejecutar (repetible); por defecto, todas")
+    parser.add_argument("--every", type=int, metavar="MINUTOS",
+                        help=f"repite cada MINUTOS (mínimo {MIN_EVERY_MINUTES}) hasta Ctrl+C")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if args.every is not None and args.every < MIN_EVERY_MINUTES:
+        parser.error(f"--every debe ser >= {MIN_EVERY_MINUTES}")
     sources = [get_source(s) for s in args.source] if args.source else list(SOURCES.values())
 
     from app.config import ConfigError
@@ -209,13 +251,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     try:
-        results = run_all(engine, sources)
+        if args.every is not None:
+            try:
+                loop(engine, sources, args.every)
+            except KeyboardInterrupt:
+                print("Detenido.")
+            return 0
+        return 0 if _print_results(run_all(engine, sources)) else 1
     finally:
         engine.dispose()
-    for r in results:
-        extra = f" {r.report}" if r.report else (f" {r.detail}" if r.detail else "")
-        print(f"{r.slug}: {r.status}{extra}")
-    return 0 if all(r.status in ("ok", "skipped") for r in results) else 1
 
 
 if __name__ == "__main__":
