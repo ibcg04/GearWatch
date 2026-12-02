@@ -103,7 +103,7 @@ def engine(test_url: str):
 @pytest.fixture
 def db(engine: Engine):
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE offers, products, stores, users, login_attempts RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE offers, products, stores, users, login_attempts, email_verifications RESTART IDENTITY CASCADE"))
     return engine
 
 

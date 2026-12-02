@@ -6,6 +6,7 @@ from sqlalchemy import (
     ARRAY, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Numeric, String,
     Text, UniqueConstraint, func, text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -21,6 +22,7 @@ class Store(Base):
     name: Mapped[str] = mapped_column(Text)
     website_url: Mapped[str] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    last_full_scan_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -61,6 +63,7 @@ class Offer(Base):
         UniqueConstraint("store_id", "external_id", name="uq_offers_store_external"),
         CheckConstraint("current_price > 0", name="ck_offers_price_positive"),
         CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_offers_currency_format"),
+        Index("ix_offers_store_listed", "store_id", "is_listed"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -77,6 +80,8 @@ class Offer(Base):
     )
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    is_listed: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     product: Mapped[Product] = relationship(back_populates="offers")
     store: Mapped[Store] = relationship()
@@ -102,6 +107,8 @@ class SourceRun(Base):
     updated: Mapped[int | None] = mapped_column()
     price_changes: Mapped[int | None] = mapped_column()
     availability_changes: Mapped[int | None] = mapped_column()
+    delisted: Mapped[int | None] = mapped_column()
+    delist_skipped_reason: Mapped[str | None] = mapped_column(Text)
 
     store: Mapped[Store] = relationship()
 
@@ -135,6 +142,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(Text, unique=True)
     password_hash: Mapped[str] = mapped_column(Text)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -204,18 +212,32 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         UniqueConstraint("watch_id", "alert_cycle", "price", name="uq_notifications_cycle_price"),
+        UniqueConstraint("verification_id", name="uq_notifications_verification"),
         CheckConstraint(
             "status IN ('pending', 'sending', 'sent', 'failed')", name="ck_notifications_status"
+        ),
+        CheckConstraint("kind IN ('price_alert', 'verify')", name="ck_notifications_kind"),
+        CheckConstraint(
+            "(kind = 'price_alert' AND watch_id IS NOT NULL AND offer_id IS NOT NULL "
+            "AND alert_cycle IS NOT NULL AND price IS NOT NULL AND currency IS NOT NULL "
+            "AND verification_id IS NULL) OR "
+            "(kind = 'verify' AND verification_id IS NOT NULL AND watch_id IS NULL "
+            "AND offer_id IS NULL AND alert_cycle IS NULL AND price IS NULL AND currency IS NULL)",
+            name="ck_notifications_kind_fields",
         ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    watch_id: Mapped[int] = mapped_column(ForeignKey("watches.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text, server_default=text("'price_alert'"))
+    watch_id: Mapped[int | None] = mapped_column(ForeignKey("watches.id", ondelete="CASCADE"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    offer_id: Mapped[int] = mapped_column(ForeignKey("offers.id"))
-    alert_cycle: Mapped[int] = mapped_column()
-    price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
-    currency: Mapped[str] = mapped_column(String(3))
+    offer_id: Mapped[int | None] = mapped_column(ForeignKey("offers.id"))
+    alert_cycle: Mapped[int | None] = mapped_column()
+    price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    verification_id: Mapped[int | None] = mapped_column(
+        ForeignKey("email_verifications.id", ondelete="CASCADE"))
+    payload: Mapped[dict | None] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(Text, server_default=text("'pending'"))
     attempts: Mapped[int] = mapped_column(server_default=text("0"))
     last_error: Mapped[str | None] = mapped_column(Text)
@@ -224,3 +246,18 @@ class Notification(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EmailVerification(Base):
+    """v1.0 D4/D11: token de verificación; solo se guarda su sha256."""
+
+    __tablename__ = "email_verifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
