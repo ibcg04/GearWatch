@@ -6,15 +6,32 @@ import { Empty, ErrorNotice, Loading } from "../components/Status";
 import { useApi } from "../useApi";
 
 export const PAGE_SIZE = 24;
+// v1.5: subcategorías de accesorios.
+export const SUBCATEGORY_LABELS: Record<string, string> = {
+  cables: "Cables",
+  correas: "Correas",
+  forros: "Forros y estuches",
+  soportes: "Soportes",
+  cuerdas: "Cuerdas",
+  puas: "Púas",
+  afinadores: "Afinadores",
+  capos: "Capos",
+  limpieza: "Limpieza",
+  interfaces: "Interfaces",
+  ecualizadores: "Ecualizadores",
+  energia: "Fuentes de poder",
+  inalambricos: "Inalámbricos",
+  repuestos: "Repuestos",
+  otros: "Otros",
+};
 export const CATEGORY_LABELS: Record<string, string> = {
   guitarras: "Guitarras",
   amplificadores: "Amplificadores",
   pedales: "Pedales",
   pedaleras: "Pedaleras",
-  cables: "Cables",
   accesorios: "Accesorios",
 };
-const FILTERS = ["q", "brand", "category", "min_price", "max_price", "in_stock", "sort"] as const;
+const FILTERS = ["q", "brand", "category", "subcategory", "min_price", "max_price", "in_stock", "sort"] as const;
 const SORTS: [string, string][] = [
   ["", "Relevancia"],
   ["price", "Precio: menor a mayor"],
@@ -49,6 +66,15 @@ export default function Catalog() {
     const next = new URLSearchParams(params);
     if (value) next.set("category", value);
     else next.delete("category");
+    next.delete("subcategory");
+    next.delete("page");
+    setParams(next);
+  }
+
+  function setSubcategory(value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set("subcategory", value);
+    else next.delete("subcategory");
     next.delete("page");
     setParams(next);
   }
@@ -62,6 +88,7 @@ export default function Catalog() {
 
   const brands = facets.status === "ok" ? facets.data.brands : [];
   const categories = facets.status === "ok" ? facets.data.categories : [];
+  const subcategories = facets.status === "ok" ? (facets.data.subcategories ?? []) : [];
 
   return (
     <section>
@@ -87,6 +114,29 @@ export default function Catalog() {
           </button>
         ))}
       </nav>
+      {filters.category === "accesorios" && subcategories.length > 0 && (
+        <nav className="chips sub" aria-label="Tipo de accesorio">
+          <button
+            type="button"
+            className={filters.subcategory ? "chip" : "chip active"}
+            aria-pressed={!filters.subcategory}
+            onClick={() => setSubcategory("")}
+          >
+            Todos los accesorios
+          </button>
+          {subcategories.map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              className={filters.subcategory === c.name ? "chip active" : "chip"}
+              aria-pressed={filters.subcategory === c.name}
+              onClick={() => setSubcategory(c.name)}
+            >
+              {SUBCATEGORY_LABELS[c.name] ?? c.name} <span className="chip-count">{c.count}</span>
+            </button>
+          ))}
+        </nav>
+      )}
       <form className="filters" onSubmit={onSubmit} key={params.toString()} role="search">
         <label>
           Buscar
@@ -104,6 +154,7 @@ export default function Catalog() {
           </select>
         </label>
         <input type="hidden" name="category" value={filters.category} />
+        <input type="hidden" name="subcategory" value={filters.subcategory} />
         <label>
           Precio mín.
           <input name="min_price" type="number" min="0" step="0.01" defaultValue={filters.min_price} />
