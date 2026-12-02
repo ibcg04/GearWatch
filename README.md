@@ -188,3 +188,14 @@ Con `docker-compose.prod.yml` y datos reales: la primera corrida (código previo
 ### Verificación real (2026-12-02)
 
 Tras añadir accesorios y corregir los slugs de Mas Musika: guitarras 756, accesorios 257, amplificadores 193, pedales 166, cables 146, pedaleras 40. Los 22 soportes de guitarra que aparecían como guitarras quedaron en accesorios.
+
+## Accesorios con subcategorías (v1.5)
+
+- Categorías principales: **guitarras, amplificadores, pedales, pedaleras y accesorios**. Accesorios es «todo lo demás» de guitarra (cables incluidos).
+- Subcategorías de accesorios, filtrables con `?subcategory=` y en la web con una segunda fila de chips: cables, correas, forros y estuches, soportes, cuerdas, púas, afinadores, capos, limpieza, interfaces, ecualizadores, fuentes de poder, inalámbricos, repuestos y otros.
+- Ahora entran cuerdas, púas, kits de limpieza, interfaces de guitarra, ecualizadores, fuentes de poder y repuestos (pastillas, perillas, cejuelas). Siguen fuera otros instrumentos (batería, teclado, viento, violín), micrófonos de voz, parlantes e iluminación.
+- Migración `7645e92adbc3`: añade `products.subcategory` y pasa `cables` a accesorios; luego `python -m app.reclassify --force`.
+
+### Verificación real (2026-12-02)
+
+Accesorios 1 356 (púas 331, cuerdas 292, cables 167, correas 146, repuestos 116, forros 79, capos 37, limpieza 35, soportes 33, afinadores 28, inalámbricos 15, fuentes 12, ecualizadores 8, interfaces 2, otros 55), guitarras 750, pedales 204, amplificadores 193, pedaleras 40.
