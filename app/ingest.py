@@ -8,13 +8,13 @@ import json
 import logging
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -53,6 +53,15 @@ class Export:
     offers: list[OfferData]
     store: str | None = None  # slug de la tienda (exports de v0.5 en adelante)
     source: str | None = None  # URL de la API (todos los exports)
+    # v1.0 D16: metadatos de completitud; None en exports antiguos (nunca deslistan).
+    expected: int | None = None
+    received: int | None = None
+    discarded: int | None = None
+
+    @property
+    def is_complete(self) -> bool:
+        return (self.expected is not None and self.received == self.expected
+                and self.discarded == 0 and len(self.offers) == self.expected)
 
 
 @dataclass
@@ -65,6 +74,9 @@ class IngestReport:
     unmatched_same_store: int = 0  # D8: oferta que no se unió porque su tienda ya estaba en el producto
     price_changes: int = 0  # v0.6 D5: cambió precio o moneda
     availability_changes: int = 0  # v0.6 D5: cambió in_stock
+    delisted: int = 0  # v1.0 D2: ofertas que dejaron de publicarse
+    relisted: int = 0
+    delist_skipped_reason: str | None = field(default=None, compare=False)  # diagnóstico
 
 
 def _parse_offer(raw: Any, index: int) -> OfferData:
@@ -126,7 +138,22 @@ def parse_export(data: Any) -> Export:
     for field, value in (("store", store), ("source", source)):
         if value is not None and not isinstance(value, str):
             raise IngestError(f"{field} debe ser un texto")
-    return Export(scraped_at, offers, store, source)
+    def count(name: str, value: Any) -> int | None:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise IngestError(f"{name} debe ser un entero >= 0")
+        return value
+
+    discarded = data.get("discarded")
+    if discarded is not None and not isinstance(discarded, list):
+        raise IngestError("discarded debe ser una lista")
+    return Export(
+        scraped_at, offers, store, source,
+        expected=count("expected_total", data.get("expected_total")),
+        received=count("received", data.get("received")),
+        discarded=None if discarded is None else len(discarded),
+    )
 
 
 def resolve_source(export: Export) -> SourceConfig:
@@ -223,6 +250,10 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
         session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": ADVISORY_LOCK_KEY})
         store = _get_or_create_store(session, source)
         ids = [o.external_id for o in export.offers]
+        # v1.0 D10: denominador antes de aplicar el export, dentro de la transacción.
+        listed_before = session.execute(
+            select(func.count(Offer.id)).where(Offer.store_id == store.id, Offer.is_listed.is_(True))
+        ).scalar_one()
         existing = {
             o.external_id: o
             for o in session.execute(
@@ -244,6 +275,7 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
                     source_categories=data.categories,
                     first_seen_at=export.scraped_at,
                     last_checked_at=export.scraped_at,
+                    last_seen_at=export.scraped_at,
                     )
                 session.add(offer)
                 session.add(_history_point(offer, export.scraped_at))  # v0.6 D2: punto inicial
@@ -262,6 +294,10 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
                         setattr(offer, attr, new)
                         changed = True
                 offer.last_checked_at = export.scraped_at
+                offer.last_seen_at = export.scraped_at
+                if not offer.is_listed:  # D2: reaparece
+                    offer.is_listed = True
+                    report.relisted += 1
                 price_changed = before[:2] != (offer.current_price, offer.currency)
                 stock_changed = before[2] != offer.in_stock
                 if price_changed or stock_changed:
@@ -272,8 +308,43 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
                     report.updated += 1
                 else:
                     report.refreshed += 1
+        _delist_missing(session, store, export, set(ids), listed_before, report)
     logger.info("Ingesta: %s", report)
     return report
+
+
+DELIST_MIN_RATIO = 0.5
+
+
+def _delist_missing(session: Session, store: Store, export: Export, seen: set[str],
+                    listed_before: int, report: IngestReport) -> None:
+    """v1.0 D2/D9/D10: deslista lo no recibido solo tras una corrida completa y nueva."""
+    if not export.is_complete:
+        report.delist_skipped_reason = "corrida incompleta"
+        return
+    if store.last_full_scan_at is not None and export.scraped_at <= store.last_full_scan_at:
+        report.delist_skipped_reason = "export no posterior a la última corrida completa"
+        return
+    if len(export.offers) < DELIST_MIN_RATIO * listed_before:
+        report.delist_skipped_reason = (
+            f"recibidas {len(export.offers)} < {DELIST_MIN_RATIO:.0%} de {listed_before} listadas")
+        logger.warning("%s: no se deslista: %s", store.slug, report.delist_skipped_reason)
+        return
+    missing = session.execute(
+        select(Offer).where(
+            Offer.store_id == store.id, Offer.is_listed.is_(True),
+            Offer.external_id.notin_(seen or {""}),
+            (Offer.last_seen_at < export.scraped_at) | Offer.last_seen_at.is_(None),
+        )
+    ).scalars().all()
+    for offer in missing:
+        offer.is_listed = False
+        if offer.in_stock:
+            offer.in_stock = False
+            session.add(_history_point(offer, export.scraped_at))
+            report.availability_changes += 1
+        report.delisted += 1
+    store.last_full_scan_at = export.scraped_at
 
 
 def main(argv: list[str] | None = None) -> int:
