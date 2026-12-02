@@ -181,7 +181,8 @@ Con `docker-compose.prod.yml` y datos reales: la primera corrida (código previo
 - Nuevas fuentes activas: **Mas Musika** y **EQMusic** (Guayaquil). Sus términos se revisaron **antes** de consultar el catálogo (`docs/sources/masmusika.md`, `docs/sources/eqmusic.md`).
 - Activas: Import Music, Ditronics, EcMusika, Mas Musika y EQMusic. Desactivadas por sus términos: AudioPro Music y Distrimusic.
 - Una prueba comprueba que la CSP de nginx permite las imágenes de todas las tiendas activas (v1.2 olvidó la de EcMusika).
+- **Accesorios** reemplaza a «correas»: correas, seguros de correa, soportes y pedestales de guitarra o bajo, afinadores y capos. Un soporte solo cuenta si es para guitarra o bajo (un pedestal de teclado queda fuera). La migración `1650a6478b6e` pasa las correas existentes a accesorios.
 
 ### Verificación real (2026-12-02)
 
-1 359 productos de 5 tiendas: guitarras 771, amplificadores 169, cables 125, pedales 98, correas 83, forros 75, pedaleras 37. 50 productos se comparan entre 2 o más tiendas y 5 entre 3.
+Tras añadir accesorios y corregir los slugs de Mas Musika: guitarras 756, amplificadores 193, accesorios 181, pedales 166, cables 146, forros 76, pedaleras 40. Los 22 soportes de guitarra que aparecían como guitarras quedaron en accesorios.
