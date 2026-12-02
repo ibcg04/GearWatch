@@ -32,7 +32,8 @@ class Step:
 def step(db):
     s = Step(db)
     s("100.00")
-    sql(db, "INSERT INTO users (email, password_hash) VALUES ('ana@example.com', 'x')")
+    sql(db, "INSERT INTO users (email, password_hash, email_verified_at) "
+            "VALUES ('ana@example.com', 'x', now())")
     sql(db, "INSERT INTO watches (user_id, product_id, target_price, currency) "
             "SELECT 1, product_id, 80, 'USD' FROM offers")
     return s

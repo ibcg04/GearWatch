@@ -175,6 +175,8 @@ def _run_locked(
                         updated=report.updated if report else None,
                         price_changes=report.price_changes if report else None,
                         availability_changes=report.availability_changes if report else None,
+                        delisted=report.delisted if report else None,
+                        delist_skipped_reason=report.delist_skipped_reason if report else None,
                     )
                 )
         except Exception as exc:

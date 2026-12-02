@@ -135,7 +135,8 @@ def product_history(product_id: int, session: Session = Depends(get_session)):
     ).scalars().all()
     if not offers:
         return ProductHistoryOut(product_id=product_id, currency=None, series=[])
-    base = offers[0].currency
+    listed = [o for o in offers if o.is_listed]
+    base = (listed or offers)[0].currency  # v1.0 D13: misma moneda base que /comparison
     series = []
     for o in (o for o in offers if o.currency == base):
         recent = session.execute(

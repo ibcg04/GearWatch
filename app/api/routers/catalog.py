@@ -38,7 +38,7 @@ def facets(session: Session = Depends(get_session)):
     ).all()
     pairs = select(
         Offer.product_id, func.unnest(Offer.source_categories).label("cat")
-    ).subquery()
+    ).where(Offer.is_listed.is_(True)).subquery()
     n = func.count(func.distinct(pairs.c.product_id))
     categories = session.execute(
         select(pairs.c.cat, n).where(func.trim(pairs.c.cat) != "")
@@ -72,7 +72,8 @@ def deals(limit: Limit = 20, offset: OffsetQ = 0, session: Session = Depends(get
         .join(ranked, ranked.c.offer_id == Offer.id)
         .join(Product, Product.id == Offer.product_id)
         .join(Store, Store.id == Offer.store_id)
-        .where(ranked.c.rn == 1, Offer.in_stock.is_(True), ranked.c.price > Offer.current_price)
+        .where(ranked.c.rn == 1, Offer.in_stock.is_(True), Offer.is_listed.is_(True),
+               ranked.c.price > Offer.current_price)
     )
     total = session.execute(select(func.count()).select_from(base.subquery())).scalar_one()
     rows = session.execute(

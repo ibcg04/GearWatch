@@ -153,3 +153,13 @@ En la base de desarrollo: registro, login, un favorito con objetivo por encima d
 ### Verificación real (2026-12-02)
 
 `docker compose -f docker-compose.prod.yml up -d --build --wait` levantó db, migrate, api, worker y web sanos. A través de nginx: `/api/health/ready` → ok, `/api/products` con datos, la SPA sirve rutas profundas y las cabeceras de seguridad están presentes. El worker ingirió las dos tiendas y evaluó alertas. Un login con `X-Forwarded-For: 1.2.3.4` registró la IP real, no la falsificada.
+
+## Versión 1.0
+
+- **Ofertas retiradas**: cuando una tienda deja de publicar una oferta, una corrida completa la marca como no publicada (sin stock y con su punto de historial). No cuenta para la mejor oferta, descuentos ni alertas, y vuelve sola si reaparece. Si una corrida trae menos de la mitad del catálogo, no se retira nada.
+- **Verificación de correo**: las alertas solo se envían a correos verificados. El registro manda un enlace (`/verify?token=…`, 48 h, un uso); se puede reenviar desde el aviso de la web.
+- Cambios completos en [`CHANGELOG.md`](CHANGELOG.md); cómo publicar una versión en [`docs/release.md`](docs/release.md).
+
+### Verificación real (2026-12-02)
+
+Con `docker-compose.prod.yml` y datos reales: la primera corrida (código previo al ajuste D17) quedó «incompleta» porque ambas tiendas siempre descartan productos con precio 0; tras el ajuste, la corrida es completa, no retira nada (no faltaba nada) y registra `last_full_scan_at`. Registro vía nginx → correo de verificación en la bandeja → enviado por `app.alerts` (mailer de consola). Un token falso da 400 uniforme. Esta verificación destapó que el token se guardaba como JSON `null` en lugar de borrarse; corregido y cubierto por pruebas.

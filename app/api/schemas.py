@@ -55,6 +55,8 @@ class OfferOut(BaseModel):
     source_categories: list[str]
     first_seen_at: datetime
     last_checked_at: datetime
+    is_listed: bool = True
+    last_seen_at: datetime | None = None
 
 
 class BestOffer(BaseModel):
@@ -95,6 +97,7 @@ class ComparisonOut(BaseModel):
     currency: str | None
     offers: list[ComparisonOffer]
     other_currency_offers: list[OfferOut]
+    unlisted_offers: list[OfferOut] = []
 
 
 class HealthOut(BaseModel):

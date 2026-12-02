@@ -74,3 +74,4 @@ button:disabled { opacity: 0.4; cursor: default; }
 .stack input, .follow input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .follow { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 12px 0; }
 button.link { background: none; border: none; color: var(--muted); padding: 0; }
+.banner { margin-bottom: 16px; }

@@ -63,6 +63,7 @@ export interface Comparison {
   currency: string | null;
   offers: ComparisonOffer[];
   other_currency_offers: Offer[];
+  unlisted_offers?: Offer[];
 }
 
 export interface HistoryPoint {
@@ -214,6 +215,13 @@ export async function send<T>(method: string, path: string, body?: unknown): Pro
   return res.status === 204 ? null : ((await res.json()) as T);
 }
 
+export interface Me {
+  id: number;
+  email: string;
+  created_at: string;
+  email_verified: boolean;
+}
+
 export interface Watch {
   product_id: number;
   product_name: string;
@@ -238,6 +246,9 @@ export const account = {
     }
   },
   watches: () => send<Page<Watch>>("GET", "/me/watches?limit=100"),
+  me: () => send<Me>("GET", "/me"),
+  verify: (token: string) => send<Me>("POST", "/auth/verify", { token }),
+  resendVerification: () => send("POST", "/auth/verify/resend"),
   putWatch: (productId: number, target: string | null, currency: string | null) =>
     send<Watch>("PUT", `/me/watches/${productId}`,
       target ? { target_price: target, currency } : {}),

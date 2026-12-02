@@ -4,6 +4,8 @@ import { account, session } from "./api";
 import Catalog from "./pages/Catalog";
 import Deals from "./pages/Deals";
 import Login from "./pages/Login";
+import Verify from "./pages/Verify";
+import VerifyBanner from "./components/VerifyBanner";
 import ProductDetail from "./pages/ProductDetail";
 import Watches from "./pages/Watches";
 
@@ -39,12 +41,14 @@ export default function App() {
         </nav>
       </header>
       <main>
+        {loggedIn && <VerifyBanner />}
         <Routes>
           <Route path="/" element={<Catalog />} />
           <Route path="/products/:id" element={<ProductDetail />} />
           <Route path="/deals" element={<Deals />} />
           <Route path="/login" element={<Login onLogin={() => setLoggedIn(true)} />} />
           <Route path="/watches" element={<Watches />} />
+          <Route path="/verify" element={<Verify />} />
           <Route path="*" element={<p className="notice">Página no encontrada.</p>} />
         </Routes>
       </main>

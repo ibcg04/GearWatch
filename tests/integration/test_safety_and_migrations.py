@@ -106,3 +106,40 @@ def test_price_history_backfill(test_url):
         if eng is not None:
             eng.dispose()
         drop_database(test_url, MIG_DB)
+
+
+def test_v10_upgrade_keeps_pending_alerts_and_downgrades(test_url):
+    """v1.0 D14: datos de v0.9 (notificación pendiente) sobreviven al upgrade y al downgrade."""
+    url = make_url(test_url).set(database=MIG_DB).render_as_string(hide_password=False)
+    create_database(test_url, MIG_DB)
+    eng = None
+    try:
+        cfg = alembic_config(url)
+        command.upgrade(cfg, "f4629e755fb7")
+        eng = create_engine(url)
+        with eng.begin() as c:
+            c.execute(text("INSERT INTO stores (slug, name, website_url) VALUES ('s', 's', 'x')"))
+            c.execute(text("INSERT INTO products (name) VALUES ('p')"))
+            c.execute(text(
+                "INSERT INTO offers (product_id, store_id, external_id, original_name, current_price, "
+                "currency, product_url, in_stock, first_seen_at, last_checked_at) "
+                "VALUES (1, 1, 'a', 'n', 9, 'USD', 'u', true, '2026-01-01Z', '2026-02-01Z')"))
+            c.execute(text("INSERT INTO users (email, password_hash) VALUES ('a@b.co', 'x')"))
+            c.execute(text("INSERT INTO watches (user_id, product_id, target_price, currency) "
+                           "VALUES (1, 1, 10, 'USD')"))
+            c.execute(text("INSERT INTO notifications (watch_id, user_id, offer_id, alert_cycle, "
+                           "price, currency) VALUES (1, 1, 1, 0, 9, 'USD')"))
+        command.upgrade(cfg, "head")
+        with eng.connect() as c:
+            assert c.execute(text("SELECT kind, status FROM notifications")).one() == ("price_alert", "pending")
+            assert c.execute(text(
+                "SELECT is_listed, last_seen_at = last_checked_at FROM offers")).one() == (True, True)
+            assert c.execute(text("SELECT email_verified_at FROM users")).scalar() is None
+        command.downgrade(cfg, "f4629e755fb7")
+        with eng.connect() as c:
+            assert c.execute(text("SELECT count(*) FROM notifications")).scalar() == 1
+        assert "email_verifications" not in inspect(eng).get_table_names()
+    finally:
+        if eng is not None:
+            eng.dispose()
+        drop_database(test_url, MIG_DB)

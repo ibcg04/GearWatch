@@ -16,6 +16,7 @@ def best_offer_subquery():
     in_stock DESC, current_price ASC, id ASC (D11)."""
     first_currency = (
         select(Offer.product_id, Offer.currency)
+        .where(Offer.is_listed.is_(True))  # v1.0 D13
         .distinct(Offer.product_id)
         .order_by(Offer.product_id, Offer.id)
         .subquery("first_currency")
@@ -36,6 +37,7 @@ def best_offer_subquery():
                 first_currency.c.currency == Offer.currency,
             ),
         )
+        .where(Offer.is_listed.is_(True))
         .distinct(Offer.product_id)
         .order_by(
             Offer.product_id, Offer.in_stock.desc(), Offer.current_price.asc(), Offer.id.asc()
@@ -52,6 +54,7 @@ def offer_counts_subquery():
             func.count(Offer.id).label("offers_count"),
             func.count(func.distinct(Offer.store_id)).label("stores_count"),
         )
+        .where(Offer.is_listed.is_(True))  # v1.0 D13: solo ofertas publicadas
         .group_by(Offer.product_id)
         .subquery("counts")
     )

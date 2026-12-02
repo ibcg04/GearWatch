@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import Protocol
 
-from sqlalchemy import and_, select, text, update
+from sqlalchemy import and_, null, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -97,7 +97,7 @@ def mailer_from_env() -> Mailer:
 def _best_in_stock(session: Session, product_id: int, currency: str) -> Offer | None:
     return session.execute(
         select(Offer).where(Offer.product_id == product_id, Offer.currency == currency,
-                            Offer.in_stock.is_(True))
+                            Offer.in_stock.is_(True), Offer.is_listed.is_(True))
         .order_by(Offer.current_price.asc(), Offer.id.asc()).limit(1)
     ).scalar_one_or_none()
 
@@ -108,7 +108,9 @@ def evaluate(engine: Engine) -> EvalReport:
     with Session(engine) as session, session.begin():
         session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": ADVISORY_LOCK_KEY})
         watches = session.execute(
-            select(Watch).where(Watch.target_price.isnot(None)).order_by(Watch.id).with_for_update()
+            select(Watch).join(User, User.id == Watch.user_id)
+            .where(Watch.target_price.isnot(None), User.email_verified_at.isnot(None))  # v1.0 D5
+            .order_by(Watch.id).with_for_update(of=Watch)
         ).scalars().all()
         for w in watches:
             best = _best_in_stock(session, w.product_id, w.currency)
@@ -134,6 +136,27 @@ def evaluate(engine: Engine) -> EvalReport:
 
 
 def _compose(session: Session, n: Notification) -> Mail:
+    if n.kind == "verify":
+        return _compose_verify(session, n)
+    return _compose_alert(session, n)
+
+
+def _compose_verify(session: Session, n: Notification) -> Mail:
+    """v1.0 D4/D6: el token en claro solo vive en `payload` hasta el envío."""
+    from app.config import get_setting
+
+    email = session.execute(select(User.email).where(User.id == n.user_id)).scalar_one()
+    base = (get_setting("PUBLIC_BASE_URL") or "http://127.0.0.1:8080").rstrip("/")
+    token = (n.payload or {}).get("token", "")
+    body = (
+        "Confirma tu correo para recibir alertas de precio de GearWatch:\n\n"
+        f"{base}/verify?token={token}\n\n"
+        "El enlace caduca en 48 horas. Si no creaste una cuenta, ignora este mensaje."
+    )
+    return Mail(to=email, subject="Confirma tu correo en GearWatch", body=body)
+
+
+def _compose_alert(session: Session, n: Notification) -> Mail:
     email, product, target, store, url = session.execute(
         select(User.email, Product.name, Watch.target_price, Store.name, Offer.product_url)
         .join(Watch, Watch.user_id == User.id)
@@ -178,7 +201,7 @@ def deliver(engine: Engine, mailer: Mailer) -> DeliveryReport:
         for nid, mail in mails:
             try:
                 mailer.send(mail)
-                values = dict(status="sent", sent_at=text("now()"), last_error=None)
+                values = dict(status="sent", sent_at=text("now()"), last_error=None, payload=null())
                 report.sent += 1
             except Exception as exc:
                 error = sanitize_error(f"{type(exc).__name__}: {exc}")
@@ -193,6 +216,9 @@ def deliver(engine: Engine, mailer: Mailer) -> DeliveryReport:
                     status = session.execute(
                         select(Notification.status).where(Notification.id == nid)).scalar_one()
                     if status == "failed":
+                        # D12: el token no se conserva tras un fallo definitivo.
+                        session.execute(update(Notification).where(Notification.id == nid)
+                                        .values(payload=null()))
                         report.failed += 1
                     else:
                         report.retried += 1
