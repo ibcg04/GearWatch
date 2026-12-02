@@ -33,7 +33,7 @@ def test_register_queues_a_verification_mail_without_storing_the_token(client, d
     token = sent_token(db)
     assert token == row[1]
     # Tras el envío, el token en claro ya no está en la base.
-    assert sql(db, "SELECT payload FROM notifications").scalar() is None
+    assert sql(db, "SELECT payload IS NULL FROM notifications").scalar() is True  # SQL NULL, no JSON null
 
 
 def test_verify_once_and_uniform_errors(client, db):
@@ -96,3 +96,13 @@ def test_kind_check_constraints(db):
         sql(db, "INSERT INTO notifications (kind, user_id) VALUES ('verify', 1)")
     with pytest.raises(IntegrityError):
         sql(db, "INSERT INTO notifications (kind, user_id) VALUES ('price_alert', 1)")
+
+
+def test_failed_verification_mail_drops_the_token(client, db):
+    from app.alerts import MAX_ATTEMPTS
+    from tests.integration.test_alerts import Failing
+
+    register(client)
+    for _ in range(MAX_ATTEMPTS):
+        deliver(db, Failing())
+    assert sql(db, "SELECT status, payload IS NULL FROM notifications").one() == ("failed", True)

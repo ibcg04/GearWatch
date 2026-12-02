@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import Protocol
 
-from sqlalchemy import and_, select, text, update
+from sqlalchemy import and_, null, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -201,7 +201,7 @@ def deliver(engine: Engine, mailer: Mailer) -> DeliveryReport:
         for nid, mail in mails:
             try:
                 mailer.send(mail)
-                values = dict(status="sent", sent_at=text("now()"), last_error=None, payload=None)
+                values = dict(status="sent", sent_at=text("now()"), last_error=None, payload=null())
                 report.sent += 1
             except Exception as exc:
                 error = sanitize_error(f"{type(exc).__name__}: {exc}")
@@ -218,7 +218,7 @@ def deliver(engine: Engine, mailer: Mailer) -> DeliveryReport:
                     if status == "failed":
                         # D12: el token no se conserva tras un fallo definitivo.
                         session.execute(update(Notification).where(Notification.id == nid)
-                                        .values(payload=None))
+                                        .values(payload=null()))
                         report.failed += 1
                     else:
                         report.retried += 1
