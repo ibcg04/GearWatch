@@ -1,0 +1,88 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "cd frontend && npm ci && npm run build",
+  "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{frontend/**,tests/**,docs/**,data/**,.venv/**,.github/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!api/|assets/|favicon.svg).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; img-src 'self' data: https://importmusic.ec https://ditronics.ec https://www.ecmusika.com.ec https://masmusika.com https://eqmusic.net; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/run/importmusic-ec",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/run/ditronics-ec",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron/run/ecmusika-ec",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/run/masmusika-ec",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/run/eqmusic-ec",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/cron/alerts",
+      "schedule": "0 11 * * *"
+    }
+  ]
+}
