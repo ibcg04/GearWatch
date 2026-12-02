@@ -22,11 +22,11 @@ def test_normalize_database_url(url, expected):
     assert normalize_database_url(url) == expected
 
 
-def test_unpooled_url_is_used_when_database_url_is_missing(monkeypatch):
+def test_unpooled_url_wins_over_the_pooled_one(monkeypatch):
     import app.config as config
 
     monkeypatch.setattr(config, "load_dotenv", lambda *a, **k: None)
-    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "postgres://u:p@neon-pooler/db?sslmode=require")
     monkeypatch.setenv("DATABASE_URL_UNPOOLED", "postgres://u:p@neon/db?sslmode=require")
     assert config.get_database_url() == "postgresql+psycopg://u:p@neon/db?sslmode=require"
     config.validate_settings()  # no falta DATABASE_URL

@@ -17,10 +17,11 @@ def get_database_url(name: str = "DATABASE_URL") -> str:
         raise ValueError(f"nombre no permitido: {name!r}")
     load_dotenv(ENV_PATH, override=False)
     value = os.environ.get(name)
-    if not value and name == "DATABASE_URL":
-        # v1.7: en Vercel + Neon se usa la conexión directa (sin pgbouncer): los locks
-        # de sesión y `statement_timeout` en el arranque no funcionan con el pooler.
-        value = os.environ.get("DATABASE_URL_UNPOOLED")
+    if name == "DATABASE_URL" and os.environ.get("DATABASE_URL_UNPOOLED"):
+        # v1.7: Vercel + Neon definen DATABASE_URL con el pooler (pgbouncer), donde no
+        # funcionan los locks de sesión ni `statement_timeout` al conectar: se prefiere
+        # la conexión directa.
+        value = os.environ["DATABASE_URL_UNPOOLED"]
     if not value:
         raise ConfigError(
             f"Falta la variable de entorno {name}. "
