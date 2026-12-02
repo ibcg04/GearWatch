@@ -188,14 +188,14 @@ describe("product images", () => {
 describe("category chips", () => {
   it("lists own categories and keeps other filters when switching", async () => {
     const facets = { brands: [{ name: "Boss", count: 3 }],
-                     categories: [{ name: "guitarras", count: 9 }, { name: "correas", count: 2 }] };
+                     categories: [{ name: "guitarras", count: 9 }, { name: "accesorios", count: 2 }] };
     const calls = stubApi({ "/products": page([PRODUCT]), "/facets": facets });
     renderAt("/?brand=Boss&page=3");
-    fireEvent.click(await screen.findByRole("button", { name: /Correas/ }));
-    expect(location).toBe("/?brand=Boss&category=correas");
+    fireEvent.click(await screen.findByRole("button", { name: /Accesorios/ }));
+    expect(location).toBe("/?brand=Boss&category=accesorios");
     await screen.findByText("Boss DS-1");
-    expect(calls.at(-1)).toContain("category=correas");
-    expect(screen.getByRole("button", { name: /Correas/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(calls.at(-1)).toContain("category=accesorios");
+    expect(screen.getByRole("button", { name: /Accesorios/ }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Todo" }));
     expect(location).toBe("/?brand=Boss");
   });

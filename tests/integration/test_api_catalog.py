@@ -132,14 +132,14 @@ def test_category_uses_own_taxonomy_and_is_validated(client, db):
         {"id": 1, "name": "Pedal Boss DS-1", "price": "90.00", "currency": "USD", "url": "https://x/1",
          "in_stock": True, "categories": ["pedaleras-efectos"], "category": "pedales"},
         {"id": 2, "name": "Correa Levy's M8", "price": "20.00", "currency": "USD", "url": "https://x/2",
-         "in_stock": True, "categories": ["accesorios"], "category": "correas"},
+         "in_stock": True, "categories": ["accesorios"], "category": "accesorios"},
     ]}))
-    assert [p["name"] for p in get(client, "/products?category=correas")["items"]] == ["Correa Levy's M8"]
-    assert get(client, "/products?category=correas")["items"][0]["category"] == "correas"
+    assert [p["name"] for p in get(client, "/products?category=accesorios")["items"]] == ["Correa Levy's M8"]
+    assert get(client, "/products?category=accesorios")["items"][0]["category"] == "accesorios"
     assert client.get("/products?category=pedaleras-efectos").status_code == 422
     assert get(client, "/products?source_category=pedaleras-efectos")["total"] == 1
     assert get(client, "/offers?source_category=accesorios")["total"] == 1
-    assert {c["name"] for c in get(client, "/facets")["categories"]} == {"pedales", "correas"}
+    assert {c["name"] for c in get(client, "/facets")["categories"]} == {"pedales", "accesorios"}
 
 
 def test_ingest_rejects_unknown_category():
