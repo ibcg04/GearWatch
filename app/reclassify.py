@@ -1,0 +1,74 @@
+"""Rellena `products.category` de productos existentes (v1.2, D9, D11, D14).
+
+Uso: python -m app.reclassify [--dry-run]
+
+Solo escribe productos con `category IS NULL`. La clase sale de la oferta publicada de
+menor id (si no hay, la no publicada de menor id). Si las ofertas del producto dan clases
+distintas, no se escribe y se cuenta como conflicto. Todo en una transacción.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from dataclasses import dataclass
+
+from sqlalchemy import select, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
+
+from app.ingest import ADVISORY_LOCK_KEY
+from app.models import Offer, Product
+from app.taxonomy import classify
+
+
+@dataclass
+class ReclassifyReport:
+    filled: int = 0
+    unclassified: int = 0
+    conflicts: int = 0
+
+
+def reclassify(engine: Engine, dry_run: bool = False) -> ReclassifyReport:
+    report = ReclassifyReport()
+    with Session(engine) as session, session.begin():
+        session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": ADVISORY_LOCK_KEY})
+        products = session.execute(
+            select(Product).where(Product.category.is_(None)).order_by(Product.id)
+        ).scalars().all()
+        for product in products:
+            offers = session.execute(
+                select(Offer).where(Offer.product_id == product.id)
+                .order_by(Offer.is_listed.desc(), Offer.id.asc())
+            ).scalars().all()
+            classes = [classify(o.original_name, o.source_categories) for o in offers]
+            found = {c for c in classes if c is not None}
+            if len(found) > 1:
+                report.conflicts += 1
+            elif not classes or classes[0] is None:
+                report.unclassified += 1
+            else:
+                product.category = classes[0]
+                report.filled += 1
+        if dry_run:
+            session.rollback()
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Rellena la categoría propia de los productos.")
+    parser.add_argument("--dry-run", action="store_true", help="calcula sin escribir")
+    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    from app.db import make_engine
+
+    engine = make_engine()
+    try:
+        r = reclassify(engine, dry_run=args.dry_run)
+    finally:
+        engine.dispose()
+    prefix = "[dry-run] " if args.dry_run else ""
+    print(f"{prefix}filled={r.filled} unclassified={r.unclassified} conflicts={r.conflicts}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
