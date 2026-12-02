@@ -124,3 +124,103 @@ class PriceHistory(Base):
     in_stock: Mapped[bool] = mapped_column(Boolean)
 
     offer: Mapped[Offer] = relationship()
+
+
+# --- v0.8: usuarios, favoritos y alertas --------------------------------------
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(Text, unique=True)
+    password_hash: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class AuthToken(Base):
+    """D3: solo se guarda sha256 del token."""
+
+    __tablename__ = "auth_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LoginAttempt(Base):
+    """D5/D15: intentos fallidos por correo e IP."""
+
+    __tablename__ = "login_attempts"
+    __table_args__ = (
+        Index("ix_login_attempts_email_at", "email", "attempted_at"),
+        Index("ix_login_attempts_ip_at", "ip", "attempted_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(Text)
+    ip: Mapped[str] = mapped_column(Text)
+    attempted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Watch(Base):
+    """D6/D13/D18: favorito con precio objetivo opcional."""
+
+    __tablename__ = "watches"
+    __table_args__ = (
+        UniqueConstraint("user_id", "product_id", name="uq_watches_user_product"),
+        CheckConstraint("target_price IS NULL OR target_price > 0", name="ck_watches_target_positive"),
+        CheckConstraint("(target_price IS NULL) = (currency IS NULL)", name="ck_watches_target_currency"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_watches_currency_format"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
+    target_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    notified_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    alert_cycle: Mapped[int] = mapped_column(server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    product: Mapped[Product] = relationship()
+    user: Mapped[User] = relationship()
+
+
+class Notification(Base):
+    """D8/D13/D14: bandeja de salida de correos."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        UniqueConstraint("watch_id", "alert_cycle", "price", name="uq_notifications_cycle_price"),
+        CheckConstraint(
+            "status IN ('pending', 'sending', 'sent', 'failed')", name="ck_notifications_status"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    watch_id: Mapped[int] = mapped_column(ForeignKey("watches.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    offer_id: Mapped[int] = mapped_column(ForeignKey("offers.id"))
+    alert_cycle: Mapped[int] = mapped_column()
+    price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String(3))
+    status: Mapped[str] = mapped_column(Text, server_default=text("'pending'"))
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

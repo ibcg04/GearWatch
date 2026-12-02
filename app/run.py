@@ -212,6 +212,7 @@ def loop(
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
     collector: Callable[[SourceConfig], Export] = collect,
+    after: Callable[[], None] | None = None,
 ) -> None:
     """D10: el intervalo cuenta desde el inicio de cada corrida; un fallo no detiene el bucle."""
     if every_minutes < MIN_EVERY_MINUTES:
@@ -222,6 +223,8 @@ def loop(
         started = clock()
         try:
             _print_results(run_all(engine, sources, collector))
+            if after is not None:
+                after()  # v0.8 D10: alertas tras cada iteración
         except Exception as exc:  # run_all ya aísla fuentes; esto es una red de seguridad
             logger.error("iteración fallida: %s", sanitize_error(f"{type(exc).__name__}: {exc}"))
         done += 1
@@ -237,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="fuente a ejecutar (repetible); por defecto, todas")
     parser.add_argument("--every", type=int, metavar="MINUTOS",
                         help=f"repite cada MINUTOS (mínimo {MIN_EVERY_MINUTES}) hasta Ctrl+C")
+    parser.add_argument("--no-alerts", action="store_true",
+                        help="no evaluar ni enviar alertas al terminar")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     if args.every is not None and args.every < MIN_EVERY_MINUTES:
         parser.error(f"--every debe ser >= {MIN_EVERY_MINUTES}")
@@ -250,14 +255,25 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+    def alerts() -> None:
+        from app.alerts import run_alerts
+
+        ev, dl = run_alerts(engine)
+        print(f"alertas: triggered={ev.triggered} sent={dl.sent} retried={dl.retried} "
+              f"failed={dl.failed}", flush=True)
+
+    after = None if args.no_alerts else alerts
     try:
         if args.every is not None:
             try:
-                loop(engine, sources, args.every)
+                loop(engine, sources, args.every, after=after)
             except KeyboardInterrupt:
                 print("Detenido.")
             return 0
-        return 0 if _print_results(run_all(engine, sources)) else 1
+        ok = _print_results(run_all(engine, sources))
+        if after is not None:
+            after()
+        return 0 if ok else 1
     finally:
         engine.dispose()
 

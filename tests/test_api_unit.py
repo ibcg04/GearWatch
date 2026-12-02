@@ -65,8 +65,12 @@ def test_openapi_documents_the_contract():
         "/products/{product_id}/offers", "/products/{product_id}/comparison", "/offers",
         "/offers/{offer_id}/history", "/products/{product_id}/price-stats", "/price-changes",
         "/facets", "/deals", "/products/{product_id}/history",
+        "/auth/register", "/auth/login", "/auth/logout", "/me", "/me/watches",
+        "/me/watches/{product_id}",
     }
-    assert all(list(item) == ["get"] for item in paths.values())
+    account = {"/auth/register", "/auth/login", "/auth/logout", "/me", "/me/watches",
+               "/me/watches/{product_id}"}
+    assert all(list(item) == ["get"] for path, item in paths.items() if path not in account)
 
     params = {p["name"]: p["schema"] for p in paths["/products"]["get"]["parameters"]}
     assert set(params) == {"q", "store", "category", "min_price", "max_price", "in_stock",
@@ -83,8 +87,9 @@ def test_openapi_documents_the_contract():
     assert "404" in paths["/products/{product_id}"]["get"]["responses"]
     assert "404" in paths["/products/{product_id}/offers"]["get"]["responses"]
     assert "404" in paths["/products/{product_id}/comparison"]["get"]["responses"]
-    for item in paths.values():
-        assert "503" in item["get"]["responses"]
+    for path, item in paths.items():
+        if path not in account:
+            assert "503" in item["get"]["responses"]
     assert "422" in paths["/products"]["get"]["responses"]
 
     schemas = spec["components"]["schemas"]

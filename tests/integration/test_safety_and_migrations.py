@@ -40,6 +40,7 @@ def test_upgrade_and_downgrade(test_url):
         assert {"stores", "products", "offers", "source_runs"} <= tables
         check_v05_schema(eng)
         assert "price_history" in tables
+        assert {"users", "auth_tokens", "login_attempts", "watches", "notifications"} <= tables
         command.downgrade(cfg, "base")
         assert not {"stores", "products", "offers", "source_runs"} & set(
             inspect(eng).get_table_names())

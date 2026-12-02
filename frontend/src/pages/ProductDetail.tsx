@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { api, formatMoney } from "../api";
+import FollowForm from "../components/FollowForm";
 import PriceChart from "../components/PriceChart";
 import { ErrorNotice, Loading } from "../components/Status";
 import { useApi } from "../useApi";
@@ -27,6 +28,8 @@ export default function ProductDetail() {
       <p className="muted">
         {[product.brand, product.model].filter(Boolean).join(" · ") || "Marca no identificada"}
       </p>
+
+      <FollowForm productId={product.id} currency={currency} />
 
       <h2>Comparador de tiendas</h2>
       {offers.length === 0 ? (

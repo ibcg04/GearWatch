@@ -1,9 +1,20 @@
-import { NavLink, Route, Routes } from "react-router-dom";
+import { useState } from "react";
+import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { account, session } from "./api";
 import Catalog from "./pages/Catalog";
 import Deals from "./pages/Deals";
+import Login from "./pages/Login";
 import ProductDetail from "./pages/ProductDetail";
+import Watches from "./pages/Watches";
 
 export default function App() {
+  const [loggedIn, setLoggedIn] = useState(() => Boolean(session.get()));
+  const navigate = useNavigate();
+  async function logout() {
+    await account.logout().catch(() => undefined);
+    setLoggedIn(false);
+    navigate("/");
+  }
   return (
     <>
       <header className="topbar">
@@ -15,6 +26,16 @@ export default function App() {
             Catálogo
           </NavLink>
           <NavLink to="/deals">Descuentos</NavLink>
+          {loggedIn ? (
+            <>
+              <NavLink to="/watches">Mis favoritos</NavLink>
+              <button className="link" onClick={logout}>
+                Salir
+              </button>
+            </>
+          ) : (
+            <NavLink to="/login">Entrar</NavLink>
+          )}
         </nav>
       </header>
       <main>
@@ -22,6 +43,8 @@ export default function App() {
           <Route path="/" element={<Catalog />} />
           <Route path="/products/:id" element={<ProductDetail />} />
           <Route path="/deals" element={<Deals />} />
+          <Route path="/login" element={<Login onLogin={() => setLoggedIn(true)} />} />
+          <Route path="/watches" element={<Watches />} />
           <Route path="*" element={<p className="notice">Página no encontrada.</p>} />
         </Routes>
       </main>

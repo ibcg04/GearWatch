@@ -108,3 +108,21 @@ React + TypeScript + Vite en `frontend/`. El navegador llama a `/api/*` y Vite l
 ### Verificación real (2026-12-02)
 
 Con la API y Vite levantados, `/api/facets` devuelve 8 marcas reales (Boss 17, Nux 10, Zoom 5…), `brand=boss` filtra y `/products/1/history` devuelve su serie. `/deals` está vacío: aún no hay bajadas de precio registradas.
+
+## Alertas (v0.8)
+
+```bash
+alembic upgrade head            # users, auth_tokens, login_attempts, watches, notifications
+python -m app.alerts            # evalúa y envía alertas
+python -m app.run --every 360   # corre las fuentes y luego las alertas (--no-alerts para omitirlas)
+```
+
+- **Cuentas**: `POST /auth/register`, `POST /auth/login` (token Bearer de 30 días; en la base solo su sha256), `POST /auth/logout`, `GET /me`. Contraseñas con scrypt. 5 fallos por correo o 30 por IP en 15 min → 429.
+- **Favoritos**: `GET/PUT/DELETE /me/watches/{product_id}` con precio objetivo opcional (`target_price` + `currency`).
+- **Alertas**: se avisa cuando la oferta en stock más barata alcanza el objetivo, y otra vez solo si baja más. Si vuelve a subir por encima, la alerta se rearma. Los correos pasan por una bandeja (`notifications`) con reintentos (máx. 5). La entrega es *al menos una vez*: si el proceso muere justo después de enviar, ese correo puede repetirse.
+- **Correo**: sin `SMTP_HOST` en `.env` los correos solo se registran en el log. Con SMTP: `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`.
+- **Frontend**: inicio de sesión/registro, «Seguir» con precio objetivo en el detalle y «Mis favoritos». El token vive en `sessionStorage`.
+
+### Verificación real (2026-12-02)
+
+En la base de desarrollo: registro, login, un favorito con objetivo por encima del precio actual → la primera evaluación generó y «envió» 1 alerta (mailer de consola); la segunda, 0. Tras logout, `/me` devuelve 401. El usuario de prueba se borró después.

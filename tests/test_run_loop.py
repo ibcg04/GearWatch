@@ -51,3 +51,11 @@ def test_slow_run_does_not_sleep_negative(monkeypatch):
     monkeypatch.setattr(run, "run_all", slow)
     run.loop(None, [IMPORTMUSIC], 60, iterations=2, clock=clock.now, sleep=clock.sleep)
     assert clock.sleeps == [0.0]
+
+
+def test_after_hook_runs_each_iteration(monkeypatch):
+    clock, hooks = Clock(), []
+    monkeypatch.setattr(run, "run_all", lambda e, s, c: [])
+    run.loop(None, [IMPORTMUSIC], 60, iterations=2, clock=clock.now, sleep=clock.sleep,
+             after=lambda: hooks.append(clock.t))
+    assert len(hooks) == 2

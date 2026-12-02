@@ -164,3 +164,82 @@ export const api = {
 export function formatMoney(amount: Money, currency: string): string {
   return currency === "USD" ? `$${amount}` : `${amount} ${currency}`;
 }
+
+// --- v0.8: cuentas y favoritos (D12) -------------------------------------------
+
+const TOKEN_KEY = "gearwatch.token";
+
+export const session = {
+  get: () => sessionStorage.getItem(TOKEN_KEY),
+  set: (t: string) => sessionStorage.setItem(TOKEN_KEY, t),
+  clear: () => sessionStorage.removeItem(TOKEN_KEY),
+};
+
+export class AuthError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function send<T>(method: string, path: string, body?: unknown): Promise<T | null> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  const token = session.get();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new AuthError(0, "Servicio no disponible");
+  }
+  if (res.status === 401 && token) session.clear();
+  if (!res.ok) {
+    let detail = "Error inesperado";
+    try {
+      const data = (await res.json()) as { detail?: unknown };
+      if (typeof data.detail === "string") detail = data.detail;
+      else if (res.status === 422) detail = "Datos no válidos";
+    } catch {
+      /* cuerpo vacío */
+    }
+    throw new AuthError(res.status, detail);
+  }
+  return res.status === 204 ? null : ((await res.json()) as T);
+}
+
+export interface Watch {
+  product_id: number;
+  product_name: string;
+  target_price: Money | null;
+  currency: string | null;
+  notified_price: Money | null;
+  best_offer: BestOffer | null;
+  created_at: string;
+}
+
+export const account = {
+  register: (email: string, password: string) => send("POST", "/auth/register", { email, password }),
+  login: async (email: string, password: string) => {
+    const r = await send<{ token: string }>("POST", "/auth/login", { email, password });
+    session.set(r!.token);
+  },
+  logout: async () => {
+    try {
+      await send("POST", "/auth/logout");
+    } finally {
+      session.clear();
+    }
+  },
+  watches: () => send<Page<Watch>>("GET", "/me/watches?limit=100"),
+  putWatch: (productId: number, target: string | null, currency: string | null) =>
+    send<Watch>("PUT", `/me/watches/${productId}`,
+      target ? { target_price: target, currency } : {}),
+  deleteWatch: (productId: number) => send("DELETE", `/me/watches/${productId}`),
+};
