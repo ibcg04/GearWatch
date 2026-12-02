@@ -199,3 +199,9 @@ Tras añadir accesorios y corregir los slugs de Mas Musika: guitarras 756, acces
 ### Verificación real (2026-12-02)
 
 Accesorios 1 356 (púas 331, cuerdas 292, cables 167, correas 146, repuestos 116, forros 79, capos 37, limpieza 35, soportes 33, afinadores 28, inalámbricos 15, fuentes 12, ecualizadores 8, interfaces 2, otros 55), guitarras 750, pedales 204, amplificadores 193, pedaleras 40.
+
+## Bajos (v1.6)
+
+- **Bajos** es categoría principal. Los amplificadores de bajo van a Amplificadores; cuerdas, fundas y pastillas de bajo, a sus subcategorías de Accesorios. Contrabajos y «sub-bajos» (parlantes) quedan fuera.
+- «Bass» en un nombre es una palabra débil: «Bass Big Muff Fuzz» es un pedal y, si la tienda dice amplificador («Ampeg Rocket Bass»), manda la tienda.
+- Se añadieron las categorías de bajos y amplificadores de bajo de las 5 tiendas activas; llegan en la siguiente corrida del worker.
