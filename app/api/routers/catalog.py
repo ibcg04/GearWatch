@@ -68,7 +68,7 @@ def deals(limit: Limit = 20, offset: OffsetQ = 0, session: Session = Depends(get
     )
     pct = (ranked.c.price - Offer.current_price) * 100 / ranked.c.price
     base = (
-        select(Offer, Product.name, ranked.c.price, ranked.c.observed_at, pct.label("pct"))
+        select(Offer, Product.name, Product.image_url, ranked.c.price, ranked.c.observed_at, pct.label("pct"))
         .join(ranked, ranked.c.offer_id == Offer.id)
         .join(Product, Product.id == Offer.product_id)
         .join(Store, Store.id == Offer.store_id)
@@ -81,12 +81,12 @@ def deals(limit: Limit = 20, offset: OffsetQ = 0, session: Session = Depends(get
     ).all()
     items = [
         Deal(
-            offer_id=o.id, product_id=o.product_id, product_name=name,
+            offer_id=o.id, product_id=o.product_id, product_name=name, image_url=image,
             store=StoreRef.model_validate(o.store), currency=o.currency,
             current_price=o.current_price, max_price=max_price, max_at=max_at,
             discount_pct=format(
                 Decimal(p).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP), ".1f"),
         )
-        for o, name, max_price, max_at, p in rows
+        for o, name, image, max_price, max_at, p in rows
     ]
     return Page[Deal](items=items, total=total, limit=limit, offset=offset)

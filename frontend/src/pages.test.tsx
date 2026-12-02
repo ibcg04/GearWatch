@@ -125,7 +125,8 @@ describe("ProductDetail", () => {
     expect(rows[2].textContent).toContain("Agotado");
     const link = within(rows[1]).getByText("Ver en tienda");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(await screen.findByRole("img")).toBeTruthy();
+    expect(await screen.findByRole("img", { name: /Historial de precios/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Boss DS-1: sin imagen" })).toBeTruthy();
     expect(screen.getAllByTestId("series")).toHaveLength(1);
     expect(await screen.findByText("Mínimo histórico (USD)")).toBeTruthy();
   });
@@ -167,5 +168,19 @@ describe("chart scale", () => {
     const s = makeScale([0, 50], [10, 20], 100);
     const d = stepPath([{ t: 0, p: 20 }, { t: 50, p: 10 }], s, 100);
     expect(d).toBe("M64.0,16.0 H344.0 V212.0 H624.0");
+  });
+});
+
+describe("product images", () => {
+  it("shows the store image and falls back to a placeholder on error", async () => {
+    stubApi({ "/products": page([{ ...PRODUCT, image_url: "https://importmusic.ec/a-300.jpg" }]), "/facets": FACETS });
+    renderAt("/");
+    const img = (await screen.findByAltText("Boss DS-1")) as HTMLImageElement;
+    expect(img.src).toBe("https://importmusic.ec/a-300.jpg");
+    expect(img.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(img.getAttribute("loading")).toBe("lazy");
+    fireEvent.error(img);
+    // En la tarjeta la imagen es decorativa (el enlace con el nombre está al lado).
+    expect(await screen.findByRole("img", { name: "Boss DS-1: sin imagen", hidden: true })).toBeTruthy();
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { AuthError, account, formatMoney, session, type Watch } from "../api";
+import ProductImage from "../components/ProductImage";
 
 export default function Watches() {
   const [items, setItems] = useState<Watch[] | null>(null);
@@ -31,6 +32,7 @@ export default function Watches() {
         <ul className="deals">
           {items.map((w) => (
             <li key={w.product_id}>
+              <ProductImage src={w.image_url} alt={w.product_name} size="thumb" />
               <Link to={`/products/${w.product_id}`}>{w.product_name}</Link>
               <span className="muted">
                 {w.target_price && w.currency

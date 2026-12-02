@@ -4,7 +4,8 @@ import type { ProductHistory } from "../api";
 const W = 640;
 const H = 240;
 const PAD = { top: 16, right: 16, bottom: 28, left: 64 };
-const COLORS = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed"];
+// v1.1: conchevino primero; el resto contrasta con él y entre sí.
+const COLORS = ["#6b1e3a", "#b5832f", "#2f6f8f", "#4f7a3a", "#7a5aa0"];
 
 export interface Scale {
   x: (t: number) => number;

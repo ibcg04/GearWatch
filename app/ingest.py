@@ -45,6 +45,7 @@ class OfferData:
     url: str
     in_stock: bool
     categories: list[str]
+    image_url: str | None = None  # v1.1
 
 
 @dataclass(frozen=True)
@@ -115,8 +116,12 @@ def _parse_offer(raw: Any, index: int) -> OfferData:
     cats = raw.get("categories", [])
     if not isinstance(cats, list) or not all(isinstance(c, str) for c in cats):
         raise bad("categories debe ser una lista de textos")
+    image = raw.get("image_url")
+    if image is not None and (not isinstance(image, str) or not image.startswith("https://")
+                              or len(image) > 2000):
+        raise bad("image_url debe ser una URL https")
     return OfferData(
-        str(pid), name, price.quantize(Decimal("0.01")), currency, url, in_stock, list(cats)
+        str(pid), name, price.quantize(Decimal("0.01")), currency, url, in_stock, list(cats), image
     )
 
 
@@ -209,13 +214,15 @@ def _product_for_new_offer(
     """D8: producto de una oferta nueva. Une por match_key solo si la tienda no está ya en él."""
     norm = normalize(data.name)
     if norm.match_key is None:
-        product = Product(name=data.name, brand=norm.brand, model=norm.model)
+        product = Product(name=data.name, brand=norm.brand, model=norm.model,
+                          image_url=data.image_url)
         session.add(product)
         return product
     # El predicado WHERE es obligatorio para que PostgreSQL infiera el índice parcial.
     session.execute(
         pg_insert(Product)
-        .values(name=data.name, brand=norm.brand, model=norm.model, match_key=norm.match_key)
+        .values(name=data.name, brand=norm.brand, model=norm.model, match_key=norm.match_key,
+                image_url=data.image_url)
         .on_conflict_do_nothing(
             index_elements=[Product.match_key], index_where=Product.match_key.isnot(None)
         )
@@ -230,7 +237,8 @@ def _product_for_new_offer(
         return product
     # La tienda ya tiene una oferta en ese producto: no se une y se bloquea el producto nuevo.
     report.unmatched_same_store += 1
-    lone = Product(name=data.name, brand=norm.brand, model=norm.model, match_locked=True)
+    lone = Product(name=data.name, brand=norm.brand, model=norm.model, match_locked=True,
+                   image_url=data.image_url)
     session.add(lone)
     return lone
 
@@ -243,6 +251,7 @@ _FIELDS = (
     ("product_url", "url"),
     ("in_stock", "in_stock"),
     ("source_categories", "categories"),
+    ("image_url", "image_url"),
 )
 
 
@@ -287,6 +296,7 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
                     first_seen_at=export.scraped_at,
                     last_checked_at=export.scraped_at,
                     last_seen_at=export.scraped_at,
+                    image_url=data.image_url,
                     )
                 session.add(offer)
                 session.add(_history_point(offer, export.scraped_at))  # v0.6 D2: punto inicial
@@ -305,6 +315,9 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
                         setattr(offer, attr, new)
                         changed = True
                 offer.last_checked_at = export.scraped_at
+                # v1.1: un producto sin imagen toma la primera que aparezca en sus ofertas.
+                if data.image_url and offer.product.image_url is None:
+                    offer.product.image_url = data.image_url
                 offer.last_seen_at = export.scraped_at
                 if not offer.is_listed:  # D2: reaparece
                     offer.is_listed = True
