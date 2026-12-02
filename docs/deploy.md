@@ -44,3 +44,25 @@ git pull && docker compose -f docker-compose.prod.yml up -d --build --wait
 
 - `docker compose -f docker-compose.prod.yml logs -f api worker`: JSON, una línea por evento; filtrar por `request_id`.
 - Para Sentry: añadir `sentry-sdk` a `requirements.txt`, reconstruir y definir `SENTRY_DSN`.
+
+## Vercel (v1.7)
+
+Producción: https://riffscout-ten.vercel.app
+
+| Pieza | En Vercel |
+|---|---|
+| Web | Sitio estático (`frontend/dist`), mismas cabeceras de seguridad que nginx (`vercel.json`). |
+| API | Función Python `api/index.py` (FastAPI montada en `/api`), `maxDuration` 300 s. |
+| Base | Neon Postgres (Marketplace de Vercel). Se usa `DATABASE_URL_UNPOOLED`: el pooler rompe los locks de sesión y `statement_timeout`. |
+| Worker | Vercel Cron diario (plan Hobby): una tienda por hora de 06:00 a 10:00 UTC y alertas a las 11:00 UTC (`/api/cron/*`, protegido con `CRON_SECRET`). |
+
+Variables de producción: `DATABASE_URL`/`DATABASE_URL_UNPOOLED` (las crea Neon), `CRON_SECRET`, `CLIENT_IP_HEADER=x-real-ip`, `LOG_FORMAT=json`, `EXPORT_DIR=/tmp/riffscout-exports`. Para correos: `SMTP_*`, `MAIL_FROM` y `PUBLIC_BASE_URL`.
+
+```bash
+npx vercel login && npx vercel link --project riffscout
+npx vercel env pull .env.local                 # credenciales de Neon (no versionar)
+DATABASE_URL=<DATABASE_URL_UNPOOLED> alembic upgrade head
+npx vercel deploy --prod
+```
+
+Logs: `npx vercel logs --deployment riffscout-ten.vercel.app`.
