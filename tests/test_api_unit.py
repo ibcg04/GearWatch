@@ -63,6 +63,7 @@ def test_openapi_documents_the_contract():
     assert set(paths) == {
         "/health", "/stores", "/products", "/products/{product_id}",
         "/products/{product_id}/offers", "/products/{product_id}/comparison", "/offers",
+        "/offers/{offer_id}/history", "/products/{product_id}/price-stats", "/price-changes",
     }
     assert all(list(item) == ["get"] for item in paths.values())
 
@@ -88,6 +89,11 @@ def test_openapi_documents_the_contract():
     schemas = spec["components"]["schemas"]
     assert schemas["OfferOut"]["properties"]["current_price"]["type"] == "string"
     assert schemas["BestOffer"]["properties"]["current_price"]["type"] == "string"
+    for name, field in (("HistoryPoint", "price"), ("PriceStats", "min_price"),
+                        ("PriceChange", "previous_price")):
+        assert schemas[name]["properties"][field]["type"] == "string"
+    assert "404" in paths["/offers/{offer_id}/history"]["get"]["responses"]
+    assert "404" in paths["/products/{product_id}/price-stats"]["get"]["responses"]
     assert schemas["ComparisonOffer"]["properties"]["current_price"]["type"] == "string"
     assert schemas["ComparisonOffer"]["properties"]["diff_amount"]["type"] == "string"
     assert {"offers_count", "stores_count"} <= set(schemas["ProductOut"]["properties"])
