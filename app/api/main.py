@@ -29,7 +29,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="GearWatch API",
-    version="0.9.0",
+    version="1.0.0",
     description="Productos, tiendas, ofertas, historial y alertas de equipo musical.",
     lifespan=lifespan,
 )
