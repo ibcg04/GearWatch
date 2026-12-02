@@ -315,10 +315,14 @@ def test_two_complete_runs_in_parallel_are_consistent(db):
     with ThreadPoolExecutor(2) as pool:
         futures = [pool.submit(run_all, db, [IMPORTMUSIC, DITRONICS], col) for _ in range(2)]
         results = [r for f in futures for r in f.result()]
-    assert all(r.status == "ok" for r in results)
+    # v0.6 D8: una corrida solapada de la misma fuente se salta.
+    assert all(r.status in ("ok", "skipped") for r in results)
+    ok = sum(r.status == "ok" for r in results)
+    assert 2 <= ok <= 4
     assert scalar(db, "SELECT count(*) FROM offers") == 10
     assert scalar(db, "SELECT count(*) FROM products") == 7
-    assert scalar(db, "SELECT count(*) FROM source_runs WHERE status = 'ok'") == 4
+    assert scalar(db, "SELECT count(*) FROM source_runs WHERE status = 'ok'") == ok
+    assert scalar(db, "SELECT count(*) FROM source_runs") == ok
     assert scalar(db, "SELECT sum(created) FROM source_runs") == 10
 
 

@@ -6,7 +6,7 @@ Ciclo de cada fuente, sin mantener el lock global salvo dentro de `ingest()`:
   1. se inserta `source_runs` en estado `running` y se hace commit (transacción propia);
   2. se descarga, valida e ingiere (la ingesta es una única transacción);
   3. otra transacción independiente deja la fila en `ok` o `error`.
-Programar ejecuciones periódicas y evitar corridas concurrentes es de v0.6.
+v0.6: lock de sesión por fuente (D8, D16), cierre de corridas abandonadas (D9).
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -75,6 +75,20 @@ def _ensure_store(engine: Engine, source: SourceConfig) -> tuple[int, bool]:
         return row.id, row.is_active
 
 
+ABANDONED_AFTER = "1 hour"
+_LOCK_KEY_SQL = "hashtextextended('gearwatch:source:' || :slug, 0)"
+
+
+def _close_abandoned(engine: Engine, store_id: int) -> int:
+    """D9: con el lock de la fuente tomado, ninguna corrida `running` vieja sigue viva."""
+    with engine.begin() as conn:
+        return conn.execute(text(
+            "UPDATE source_runs SET status = 'error', error_type = 'Abandoned', "
+            "error_message = 'corrida abandonada', finished_at = now() "
+            f"WHERE store_id = :s AND status = 'running' "
+            f"AND started_at < now() - interval '{ABANDONED_AFTER}'"), {"s": store_id}).rowcount
+
+
 def run_source(
     engine: Engine,
     source: SourceConfig,
@@ -83,9 +97,43 @@ def run_source(
     if not source.enabled:
         return SourceResult(source.slug, "skipped", "fuente desactivada")
     try:
+        lock_conn = engine.connect()
+    except Exception as exc:
+        message = sanitize_error(f"{type(exc).__name__}: {exc}")
+        logger.error("%s: no se pudo registrar la ejecución: %s", source.slug, message)
+        return SourceResult(source.slug, "error", f"registro: {message}")
+    try:
+        # D8/D16: lock de sesión en una conexión dedicada, retenida durante toda la corrida.
+        got = lock_conn.execute(
+            text(f"SELECT pg_try_advisory_lock({_LOCK_KEY_SQL})"), {"slug": source.slug}
+        ).scalar()
+        lock_conn.commit()
+        if not got:
+            return SourceResult(source.slug, "skipped", "otra corrida en curso")
+        try:
+            return _run_locked(engine, source, collector)
+        finally:
+            try:
+                lock_conn.execute(
+                    text(f"SELECT pg_advisory_unlock({_LOCK_KEY_SQL})"), {"slug": source.slug}
+                )
+                lock_conn.commit()
+            except Exception:
+                # Sin poder soltarlo, se descarta la conexión: PostgreSQL libera el lock al cerrarla.
+                lock_conn.invalidate()
+    finally:
+        lock_conn.close()
+
+
+def _run_locked(
+    engine: Engine, source: SourceConfig, collector: Callable[[SourceConfig], Export]
+) -> SourceResult:
+    try:
         store_id, is_active = _ensure_store(engine, source)
         if not is_active:
             return SourceResult(source.slug, "skipped", "tienda inactiva")
+        if closed := _close_abandoned(engine, store_id):
+            logger.warning("%s: %d corrida(s) abandonada(s) cerradas", source.slug, closed)
         with Session(engine) as session, session.begin():
             run = SourceRun(
                 store_id=store_id, started_at=datetime.now(timezone.utc), status="running"
