@@ -61,7 +61,7 @@ def test_openapi_documents_the_contract():
     spec = app.openapi()
     paths = spec["paths"]
     assert set(paths) == {
-        "/health", "/stores", "/products", "/products/{product_id}",
+        "/health", "/health/ready", "/stores", "/products", "/products/{product_id}",
         "/products/{product_id}/offers", "/products/{product_id}/comparison", "/offers",
         "/offers/{offer_id}/history", "/products/{product_id}/price-stats", "/price-changes",
         "/facets", "/deals", "/products/{product_id}/history",
@@ -88,7 +88,7 @@ def test_openapi_documents_the_contract():
     assert "404" in paths["/products/{product_id}/offers"]["get"]["responses"]
     assert "404" in paths["/products/{product_id}/comparison"]["get"]["responses"]
     for path, item in paths.items():
-        if path not in account:
+        if path not in account and path != "/health":  # v0.9: liveness no toca la base
             assert "503" in item["get"]["responses"]
     assert "422" in paths["/products"]["get"]["responses"]
 

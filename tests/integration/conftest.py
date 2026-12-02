@@ -1,4 +1,5 @@
 """Fixtures de integración con PostgreSQL real (D13, D14, D15)."""
+import os
 import re
 from contextlib import contextmanager
 from pathlib import Path
@@ -77,6 +78,9 @@ def test_url() -> str:
     try:
         return get_database_url("TEST_DATABASE_URL")
     except ConfigError:
+        # v0.9 D15: en CI la falta de base es un fallo, no un salto.
+        if os.environ.get("GEARWATCH_REQUIRE_DB") == "1":
+            pytest.fail("TEST_DATABASE_URL es obligatoria (GEARWATCH_REQUIRE_DB=1)")
         pytest.skip("TEST_DATABASE_URL no definida: pruebas de integración omitidas")
 
 

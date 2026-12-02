@@ -13,7 +13,8 @@ from app.models import Base  # noqa: E402
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # v0.9: no deshabilitar los loggers de la app (fileConfig lo hace por defecto).
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

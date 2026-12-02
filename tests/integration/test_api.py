@@ -229,7 +229,7 @@ def test_health_503_when_database_unreachable(test_url):
     try:
         with api_client(bad) as client:
             start = time.monotonic()
-            r = client.get("/health")
+            r = client.get("/health/ready")
             assert time.monotonic() - start < 10
         assert r.status_code == 503
         assert r.json() == {"detail": "database unavailable"}
@@ -257,7 +257,7 @@ def test_health_503_when_pool_exhausted(test_url):
         try:
             with api_client(eng) as client:
                 start = time.monotonic()
-                r = client.get("/health")
+                r = client.get("/health/ready")
                 assert time.monotonic() - start < 10
             assert r.status_code == 503
             assert r.json() == {"detail": "database unavailable"}
@@ -285,8 +285,32 @@ def test_health_503_when_statement_times_out(test_url):
     from fastapi.testclient import TestClient
     app.dependency_overrides[get_session] = slow
     try:
-        r = TestClient(app, raise_server_exceptions=False).get("/health")
+        r = TestClient(app, raise_server_exceptions=False).get("/health/ready")
     finally:
         app.dependency_overrides.pop(get_session, None)
         eng.dispose()
     assert r.status_code == 503 and r.json() == {"detail": "database unavailable"}
+
+
+# --- v0.9 D5/D18 -----------------------------------------------------------------
+
+def test_liveness_does_not_touch_the_database(test_url):
+    bad = make_api_engine("postgresql+psycopg://u:p@127.0.0.1:1/nope", connect_timeout=1)
+    try:
+        with api_client(bad) as client:
+            assert client.get("/health").json() == {"status": "ok"}
+    finally:
+        bad.dispose()
+
+
+def test_ready_ok_and_detects_pending_migrations(client, db):
+    assert client.get("/health/ready").json() == {"status": "ok"}
+    with db.begin() as c:
+        head = c.execute(text("SELECT version_num FROM alembic_version")).scalar()
+        c.execute(text("UPDATE alembic_version SET version_num = 'b1e6c0a3d5f7'"))
+    try:
+        r = client.get("/health/ready")
+        assert r.status_code == 503 and r.json() == {"detail": "migrations pending"}
+    finally:
+        with db.begin() as c:
+            c.execute(text("UPDATE alembic_version SET version_num = :h"), {"h": head})
