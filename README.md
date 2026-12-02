@@ -1,4 +1,19 @@
 # GearWatch
+
+Comparador de precios de equipo musical en tiendas ecuatorianas: catálogo unificado, historial de precios y alertas por correo.
+
+## Inicio rápido
+
+```bash
+cp .env.example .env    # define POSTGRES_PASSWORD
+docker compose -f docker-compose.prod.yml up -d --build --wait
+# abre http://127.0.0.1:8080
+```
+
+Desarrollo local: base con `docker compose up -d db`, backend con `.venv` + `uvicorn app.api.main:app`, frontend con `cd frontend && npm run dev`. Pruebas: `python -m pytest` y `cd frontend && npm test`.
+
+Documentación: [arquitectura](docs/architecture.md) · [despliegue](docs/deploy.md) · [ADRs](docs/adr/README.md) · [planes por versión](docs/plans/).
+
 ## Persistencia (v0.3)
 
 Requiere Docker. La app corre en el venv; solo PostgreSQL va en contenedor.
@@ -126,3 +141,15 @@ python -m app.run --every 360   # corre las fuentes y luego las alertas (--no-al
 ### Verificación real (2026-12-02)
 
 En la base de desarrollo: registro, login, un favorito con objetivo por encima del precio actual → la primera evaluación generó y «envió» 1 alerta (mailer de consola); la segunda, 0. Tras logout, `/me` devuelve 401. El usuario de prueba se borró después.
+
+## Production readiness (v0.9)
+
+- **Docker**: `Dockerfile` (backend: api, migrate, worker), `frontend/Dockerfile` (nginx con la SPA y proxy `/api`), `docker-compose.prod.yml` con un solo puerto publicado.
+- **CI**: GitHub Actions corre pruebas backend contra PostgreSQL (falla si las de integración se saltarían), pruebas y build del frontend, y una prueba de humo del Compose.
+- **Health**: `/health` (vivo) y `/health/ready` (base + migraciones). `/health` ya no consulta la base.
+- **Logs**: `LOG_FORMAT=json` con `request_id` (`X-Request-ID`); credenciales y tokens se ocultan. Errores no controlados → 500 con `request_id`; Sentry opcional (`SENTRY_DSN`).
+- **Documentación**: arquitectura, ADRs y guía de despliegue en `docs/`.
+
+### Verificación real (2026-12-02)
+
+`docker compose -f docker-compose.prod.yml up -d --build --wait` levantó db, migrate, api, worker y web sanos. A través de nginx: `/api/health/ready` → ok, `/api/products` con datos, la SPA sirve rutas profundas y las cabeceras de seguridad están presentes. El worker ingirió las dos tiendas y evaluó alertas. Un login con `X-Forwarded-For: 1.2.3.4` registró la IP real, no la falsificada.
