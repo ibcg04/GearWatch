@@ -209,3 +209,13 @@ describe("category chips", () => {
     expect(location).toBe("/?q=ds&category=pedales");
   });
 });
+
+describe("logo", () => {
+  it("shows the brand logo linking home with an accessible name", async () => {
+    stubApi({ "/products": page([]), "/facets": FACETS });
+    renderAt("/deals");
+    const home = screen.getByRole("link", { name: "GearWatch, inicio" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.querySelector("svg")).toBeTruthy();
+  });
+});

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { account, session } from "./api";
+import Logo from "./components/Logo";
 import Catalog from "./pages/Catalog";
 import Deals from "./pages/Deals";
 import Login from "./pages/Login";
@@ -20,8 +21,8 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <NavLink to="/" className="brand">
-          GearWatch
+        <NavLink to="/" className="brand" aria-label="GearWatch, inicio">
+          <Logo />
         </NavLink>
         <nav aria-label="Principal">
           <NavLink to="/" end>
