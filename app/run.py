@@ -124,6 +124,8 @@ def run_source(
                         received=received,
                         created=report.created if report else None,
                         updated=report.updated if report else None,
+                        price_changes=report.price_changes if report else None,
+                        availability_changes=report.availability_changes if report else None,
                     )
                 )
         except Exception as exc:

@@ -122,3 +122,5 @@ class PriceHistory(Base):
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     currency: Mapped[str] = mapped_column(String(3))
     in_stock: Mapped[bool] = mapped_column(Boolean)
+
+    offer: Mapped[Offer] = relationship()

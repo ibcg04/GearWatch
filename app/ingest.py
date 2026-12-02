@@ -21,7 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import ConfigError
-from app.models import Offer, Product, Store
+from app.models import Offer, PriceHistory, Product, Store
 from app.normalize import normalize
 from app.sources import SourceConfig, UnknownSource, get_source, source_for_url
 
@@ -63,6 +63,8 @@ class IngestReport:
     unchanged: int = 0
     stale: int = 0
     unmatched_same_store: int = 0  # D8: oferta que no se unió porque su tienda ya estaba en el producto
+    price_changes: int = 0  # v0.6 D5: cambió precio o moneda
+    availability_changes: int = 0  # v0.6 D5: cambió in_stock
 
 
 def _parse_offer(raw: Any, index: int) -> OfferData:
@@ -206,6 +208,13 @@ _FIELDS = (
 )
 
 
+def _history_point(offer: Offer, observed_at: datetime) -> PriceHistory:
+    return PriceHistory(
+        offer=offer, observed_at=observed_at, price=offer.current_price,
+        currency=offer.currency, in_stock=offer.in_stock,
+    )
+
+
 def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -> IngestReport:
     source = source or resolve_source(export)
     report = IngestReport()
@@ -223,27 +232,29 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
         for data in export.offers:
             offer = existing.get(data.external_id)
             if offer is None:
-                session.add(
-                    Offer(
-                        product=_product_for_new_offer(session, store, data, report),
-                        store=store,
-                        external_id=data.external_id,
-                        original_name=data.name,
-                        current_price=data.price,
-                        currency=data.currency,
-                        product_url=data.url,
-                        in_stock=data.in_stock,
-                        source_categories=data.categories,
-                        first_seen_at=export.scraped_at,
-                        last_checked_at=export.scraped_at,
+                offer = Offer(
+                    product=_product_for_new_offer(session, store, data, report),
+                    store=store,
+                    external_id=data.external_id,
+                    original_name=data.name,
+                    current_price=data.price,
+                    currency=data.currency,
+                    product_url=data.url,
+                    in_stock=data.in_stock,
+                    source_categories=data.categories,
+                    first_seen_at=export.scraped_at,
+                    last_checked_at=export.scraped_at,
                     )
-                )
+                session.add(offer)
+                session.add(_history_point(offer, export.scraped_at))  # v0.6 D2: punto inicial
                 report.created += 1
             elif export.scraped_at == offer.last_checked_at:
                 report.unchanged += 1
             elif export.scraped_at < offer.last_checked_at:
                 report.stale += 1
             else:
+                # v0.6 D17: estado anterior antes de aplicar el export.
+                before = (offer.current_price, offer.currency, offer.in_stock)
                 changed = False
                 for attr, key in _FIELDS:
                     new = getattr(data, key)
@@ -251,6 +262,12 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
                         setattr(offer, attr, new)
                         changed = True
                 offer.last_checked_at = export.scraped_at
+                price_changed = before[:2] != (offer.current_price, offer.currency)
+                stock_changed = before[2] != offer.in_stock
+                if price_changed or stock_changed:
+                    session.add(_history_point(offer, export.scraped_at))
+                    report.price_changes += price_changed
+                    report.availability_changes += stock_changed
                 if changed:
                     report.updated += 1
                 else:
@@ -284,7 +301,9 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"created={report.created} updated={report.updated} refreshed={report.refreshed} "
         f"unchanged={report.unchanged} stale={report.stale} "
-        f"unmatched_same_store={report.unmatched_same_store}"
+        f"unmatched_same_store={report.unmatched_same_store} "
+        f"price_changes={report.price_changes} "
+        f"availability_changes={report.availability_changes}"
     )
     return 0
 
