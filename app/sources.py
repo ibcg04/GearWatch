@@ -35,7 +35,44 @@ DITRONICS = SourceConfig(
     category_ids=(129, 128, 130, 278, 303, 656),
 )
 
-SOURCES: dict[str, SourceConfig] = {s.slug: s for s in (IMPORTMUSIC, DITRONICS)}
+# v1.2 D2/D15: fuentes nuevas; se activan solo con su ficha en docs/sources/.
+ECMUSIKA = SourceConfig(
+    slug="ecmusika-ec",
+    name="EcMusika",
+    website_url="https://www.ecmusika.com.ec",
+    api_url="https://www.ecmusika.com.ec/wp-json/wc/store/v1/products",
+    # guitarras 54/55/56/57, amplificadores-de-instrumentos 78, accesorios-cuerdas 74
+    category_ids=(54, 55, 56, 57, 78, 74),
+    enabled=False,
+)
+
+AUDIOPRO = SourceConfig(
+    slug="audiopro-ec",
+    name="AudioPro Music",
+    website_url="https://audiopromusic.com",
+    api_url="https://audiopromusic.com/wp-json/wc/store/v1/products",
+    # guitarras 129/130/131, amplificadores 136/138/139, pedales 143, pedalboards 161,
+    # cables 165, correas 166, estuches 164, otros-accesorios 173
+    category_ids=(129, 130, 131, 136, 138, 139, 143, 161, 165, 166, 164, 173),
+    enabled=False,
+)
+
+DISTRIMUSIC = SourceConfig(
+    slug="distrimusic-ec",
+    name="Distrimusic",
+    website_url="https://distrimusicstore.com",
+    api_url="https://distrimusicstore.com/wp-json/wc/store/v1/products",
+    # guitarras 208/460/213/495/214/345, amplificadores 1031/572/857, pedal 1129,
+    # pedaleras-multiefectos 1124, procesador 2261, cable-instrumento 387,
+    # correa-de-guitarra 832, estuches de guitarra 843/858
+    category_ids=(208, 460, 213, 495, 214, 345, 1031, 572, 857, 1129, 1124, 2261, 387, 832,
+                  843, 858),
+    enabled=False,
+)
+
+SOURCES: dict[str, SourceConfig] = {
+    s.slug: s for s in (IMPORTMUSIC, DITRONICS, ECMUSIKA, AUDIOPRO, DISTRIMUSIC)
+}
 DEFAULT_SOURCE = IMPORTMUSIC
 
 

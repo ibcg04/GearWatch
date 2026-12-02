@@ -23,11 +23,13 @@ def page():
 
 
 def test_registry_has_both_stores_with_distinct_ids():
-    assert set(SOURCES) == {"importmusic-ec", "ditronics-ec"}
+    assert set(SOURCES) == {"importmusic-ec", "ditronics-ec", "ecmusika-ec", "audiopro-ec",
+                            "distrimusic-ec"}
     assert get_source("ditronics-ec") is DITRONICS
     assert 303 in DITRONICS.category_ids and 97 in IMPORTMUSIC.category_ids
-    assert len({s.api_url for s in SOURCES.values()}) == 2
-    assert all(s.enabled for s in SOURCES.values())
+    assert len({s.api_url for s in SOURCES.values()}) == 5
+    assert all(s.category_ids and len(set(s.category_ids)) == len(s.category_ids)
+               for s in SOURCES.values())
 
 
 def test_unknown_source():
@@ -59,7 +61,7 @@ def test_ditronics_names_produce_match_keys():
 
 def test_fetch_catalog_uses_the_source_url_and_category(http, sleeps):
     fake = http(page())
-    products, discarded, received, expected = scraper.fetch_catalog(DITRONICS)
+    products, discarded, received, expected, out = scraper.fetch_catalog(DITRONICS)
     assert fake.calls[0]["url"] == DITRONICS.api_url
     assert fake.calls[0]["params"]["category"] == ",".join(map(str, DITRONICS.category_ids))
     assert (len(products), len(discarded), received, expected) == (4, 1, 5, 5)

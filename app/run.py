@@ -55,10 +55,11 @@ def collect(source: SourceConfig) -> Export:
     """Descarga la fuente, deja el JSON auditable en data/ y lo vuelve a leer."""
     import scraper
 
-    products, discarded, received, expected = scraper.fetch_catalog(source)
+    products, discarded, received, expected, out_of_catalog = scraper.fetch_catalog(source)
     if not products:
         raise ValueError("ningún producto válido")
-    path = scraper.export_json(products, discarded, received, expected, source=source)
+    path = scraper.export_json(products, discarded, received, expected, source=source,
+                               out_of_catalog=out_of_catalog)
     return load_export(path)
 
 
