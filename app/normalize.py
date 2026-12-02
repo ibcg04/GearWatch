@@ -30,6 +30,33 @@ BRANDS: dict[str, tuple[str, ...]] = {
     "TC Electronic": ("tc electronic", "tc"),
     "Vox": ("vox",),
     "Zoom": ("zoom",),
+    # v1.2 D5: guitarras, amplificadores y accesorios
+    "Blackstar": ("blackstar",),
+    "Cort": ("cort",),
+    "D'Addario": ("d addario", "daddario"),
+    "Epiphone": ("epiphone",),
+    "Ernie Ball": ("ernie ball", "ernieball"),
+    "ESP": ("esp",),
+    "Fishman": ("fishman",),
+    "Gator": ("gator",),
+    "Gibson": ("gibson",),
+    "Gretsch": ("gretsch",),
+    "Jackson": ("jackson",),
+    "Kirlin": ("kirlin",),
+    "Laney": ("laney",),
+    "Levy's": ("levy s", "levys"),
+    "LTD": ("ltd",),
+    "Marshall": ("marshall",),
+    "Martin": ("martin",),
+    "Peavey": ("peavey",),
+    "Planet Waves": ("planet waves",),
+    "PRS": ("prs",),
+    "Schecter": ("schecter",),
+    "Squier": ("squier",),
+    "Taylor": ("taylor",),
+    "Valeton": ("valeton",),
+    "Washburn": ("washburn",),
+    "Yamaha": ("yamaha",),
 }
 
 # Palabras descriptivas que cortan el modelo (español e inglés).
@@ -37,6 +64,11 @@ STOPWORDS = frozenset({
     "pedal", "pedales", "pedalera", "pedalboard", "efecto", "efectos", "de", "para", "la",
     "el", "y", "con", "guitarra", "guitar", "bajo", "bass", "multiefecto", "multiefectos",
     "procesador", "modulo", "amplificador", "switch", "estuche", "banco", "effects", "effect",
+    # v1.2 D5: tipos de producto, colores y acabados (no forman parte del modelo)
+    "amplificadores", "combo", "cabezal", "cable", "correa", "funda", "forro", "electrica",
+    "electroacustica", "acustica", "clasica", "reverb", "negro", "negra", "black", "blanco",
+    "blanca", "white", "natural", "sunburst", "rojo", "roja", "red", "azul", "blue", "gris",
+    "gray", "grey", "verde", "green", "cafe", "brown", "vintage", "satin", "gloss", "mate",
 })
 
 MAX_MODEL_TOKENS = 3
