@@ -225,6 +225,7 @@ class WatchIn(BaseModel):
 class WatchOut(BaseModel):
     product_id: int
     product_name: str
+    image_url: str | None = None
     target_price: Money | None
     currency: str | None
     notified_price: Money | None
@@ -237,7 +238,7 @@ def _watch_out(session: Session, watches: list[Watch]) -> list[WatchOut]:
         return []
     best = best_offer_subquery()
     rows = session.execute(
-        select(Product.id, Product.name, best.c.current_price, best.c.currency,
+        select(Product.id, Product.name, Product.image_url, best.c.current_price, best.c.currency,
                best.c.in_stock, Store.slug)
         .outerjoin(best, best.c.product_id == Product.id)
         .outerjoin(Store, Store.id == best.c.store_id)
@@ -246,9 +247,9 @@ def _watch_out(session: Session, watches: list[Watch]) -> list[WatchOut]:
     info = {r[0]: r for r in rows}
     out = []
     for w in watches:
-        _, name, price, cur, stock, slug = info[w.product_id]
+        _, name, image, price, cur, stock, slug = info[w.product_id]
         out.append(WatchOut(
-            product_id=w.product_id, product_name=name, target_price=w.target_price,
+            product_id=w.product_id, product_name=name, image_url=image, target_price=w.target_price,
             currency=w.currency, notified_price=w.notified_price, created_at=w.created_at,
             best_offer=BestOffer(current_price=price, currency=cur, in_stock=stock,
                                  store_slug=slug) if price is not None else None,

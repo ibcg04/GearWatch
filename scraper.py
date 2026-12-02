@@ -183,6 +183,7 @@ class Product:
     url: str
     in_stock: bool
     categories: tuple[str, ...]  # slugs de WooCommerce; se exporta como lista JSON
+    image_url: str | None = None  # v1.1: miniatura de la primera imagen (https)
 
 
 @dataclass(frozen=True)
@@ -232,6 +233,18 @@ def _valid_url(value: Any) -> bool:
     return parts.scheme in ("http", "https") and bool(parts.netloc)
 
 
+def to_image_url(value: Any) -> str | None:
+    """v1.1: miniatura (o `src`) de la primera imagen; solo https. Nunca invalida el producto."""
+    if not isinstance(value, list) or not value or not isinstance(value[0], dict):
+        return None
+    for key in ("thumbnail", "src"):
+        url = value[0].get(key)
+        if isinstance(url, str) and len(url) <= 2000 and urlsplit(url).scheme == "https" \
+                and urlsplit(url).netloc:
+            return url
+    return None
+
+
 def to_categories(value: Any) -> tuple[str, ...]:
     """Extrae los slugs de `categories`; ignora lo que no tenga forma válida.
 
@@ -278,7 +291,8 @@ def to_product(item: Any) -> Product:
     # WooCommerce devuelve el nombre con entidades HTML (&amp;, &#8211;...).
     categories = to_categories(item.get("categories"))
 
-    return Product(product_id, html.unescape(name).strip(), price, currency, url, in_stock, categories)
+    return Product(product_id, html.unescape(name).strip(), price, currency, url, in_stock,
+                   categories, to_image_url(item.get("images")))
 
 
 def parse_products(data: Any) -> tuple[list[Product], list[Discarded]]:

@@ -81,6 +81,7 @@ class Offer(Base):
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     is_listed: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    image_url: Mapped[str | None] = mapped_column(Text)  # v1.1
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     product: Mapped[Product] = relationship(back_populates="offers")

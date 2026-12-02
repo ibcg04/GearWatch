@@ -57,6 +57,7 @@ class OfferOut(BaseModel):
     last_checked_at: datetime
     is_listed: bool = True
     last_seen_at: datetime | None = None
+    image_url: str | None = None
 
 
 class BestOffer(BaseModel):
@@ -166,6 +167,7 @@ class Deal(BaseModel):
     offer_id: int
     product_id: int
     product_name: str
+    image_url: str | None = None
     store: StoreRef
     currency: str
     current_price: Money
