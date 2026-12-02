@@ -122,3 +122,11 @@ button.link { background: none; border: none; color: var(--muted); padding: 0; b
 .product-img.placeholder svg { width: 40%; height: 40%; }
 .product-head { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 8px; }
 .product-head > div { flex: 1 1 280px; }
+
+/* v1.2: chips de categoría */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.chip { background: var(--card); color: var(--wine-dark); border: 1px solid var(--wine-line); padding: 6px 14px; font-weight: 500; }
+.chip:hover:not(:disabled) { background: var(--wine-soft); color: var(--wine-dark); border-color: var(--wine); }
+.chip.active { background: var(--wine); color: #fff; border-color: var(--wine); }
+.chip.active:hover:not(:disabled) { background: var(--wine-dark); color: #fff; }
+.chip-count { font-size: 0.75rem; opacity: 0.75; margin-left: 4px; }
