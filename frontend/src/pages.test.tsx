@@ -219,3 +219,14 @@ describe("logo", () => {
     expect(home.querySelector("svg")).toBeTruthy();
   });
 });
+
+describe("account corner", () => {
+  it("puts the login apart from the main navigation", async () => {
+    stubApi({ "/products": page([]), "/facets": FACETS });
+    renderAt("/deals");
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    const account = screen.getByRole("group", { name: "Cuenta" });
+    expect(within(nav).queryByText("Entrar")).toBeNull();
+    expect(within(account).getByText("Entrar").getAttribute("href")).toBe("/login");
+  });
+});

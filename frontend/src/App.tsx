@@ -29,17 +29,24 @@ export default function App() {
             Catálogo
           </NavLink>
           <NavLink to="/deals">Descuentos</NavLink>
+        </nav>
+        {/* v1.4: la cuenta va aparte, en la esquina superior derecha. */}
+        <div className="account" aria-label="Cuenta" role="group">
           {loggedIn ? (
             <>
-              <NavLink to="/watches">Mis favoritos</NavLink>
-              <button className="link" onClick={logout}>
+              <NavLink to="/watches" className="account-link">
+                Mis favoritos
+              </NavLink>
+              <button className="account-btn ghost-light" onClick={logout}>
                 Salir
               </button>
             </>
           ) : (
-            <NavLink to="/login">Entrar</NavLink>
+            <NavLink to="/login" className="account-btn">
+              Entrar
+            </NavLink>
           )}
-        </nav>
+        </div>
       </header>
       <main>
         {loggedIn && <VerifyBanner />}
