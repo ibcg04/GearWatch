@@ -34,14 +34,18 @@ def test_fill_unclassified_conflict_and_idempotence(db):
     with db.begin() as c:
         c.execute(text("INSERT INTO products (id, name, category) VALUES (6, 'f', 'cables')"))
     dry = reclassify(db, dry_run=True)
-    # «Correa» y «Funda» ya no chocan: ambas son accesorios.
-    assert (dry.filled, dry.unclassified, dry.conflicts) == (4, 1, 0)
+    # v1.5: las cuerdas también son accesorios; «Correa» y «Funda» no chocan.
+    assert (dry.filled, dry.unclassified, dry.conflicts) == (5, 0, 0)
     assert categories(db) == [None, None, None, None, None, "cables"]  # dry-run no escribe
     r = reclassify(db)
-    assert (r.filled, r.unclassified, r.conflicts) == (4, 1, 0)
-    assert categories(db) == ["pedales", None, "accesorios", "guitarras", "accesorios", "cables"]
+    assert (r.filled, r.unclassified, r.conflicts) == (5, 0, 0)
+    assert categories(db) == ["pedales", "accesorios", "accesorios", "guitarras", "accesorios",
+                              "cables"]
+    with db.connect() as c:
+        subs = [r[0] for r in c.execute(text("SELECT subcategory FROM products ORDER BY id"))]
+    assert subs == [None, "cuerdas", "correas", None, "forros", None]
     again = reclassify(db)
-    assert (again.filled, again.unclassified, again.conflicts) == (0, 1, 0)
+    assert (again.filled, again.unclassified, again.conflicts) == (0, 0, 0)
 
 
 def test_force_recomputes_existing_categories(db):

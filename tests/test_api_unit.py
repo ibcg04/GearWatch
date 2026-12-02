@@ -74,7 +74,7 @@ def test_openapi_documents_the_contract():
 
     params = {p["name"]: p["schema"] for p in paths["/products"]["get"]["parameters"]}
     assert set(params) == {"q", "store", "category", "min_price", "max_price", "in_stock",
-                           "min_offers", "brand", "source_category", "sort", "limit", "offset"}
+                           "min_offers", "brand", "subcategory", "source_category", "sort", "limit", "offset"}
     limit = params["limit"]
     assert (limit["minimum"], limit["maximum"], limit["default"]) == (1, 100, 20)
     assert params["offset"]["maximum"] == 10_000

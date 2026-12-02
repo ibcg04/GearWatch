@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.ingest import ADVISORY_LOCK_KEY
 from app.models import Offer, Product
-from app.taxonomy import classify
+from app.taxonomy import classify_full
 
 
 @dataclass
@@ -42,14 +42,14 @@ def reclassify(engine: Engine, dry_run: bool = False, force: bool = False) -> Re
                 select(Offer).where(Offer.product_id == product.id)
                 .order_by(Offer.is_listed.desc(), Offer.id.asc())
             ).scalars().all()
-            classes = [classify(o.original_name, o.source_categories) for o in offers]
-            found = {c for c in classes if c is not None}
+            pairs = [classify_full(o.original_name, o.source_categories) for o in offers]
+            found = {c for c, _ in pairs if c is not None}
             if len(found) > 1:
                 report.conflicts += 1
-            elif not classes or classes[0] is None:
+            elif not pairs or pairs[0][0] is None:
                 report.unclassified += 1
-            elif product.category != classes[0]:
-                product.category = classes[0]
+            elif (product.category, product.subcategory) != pairs[0]:
+                product.category, product.subcategory = pairs[0]
                 report.filled += 1
         if dry_run:
             session.rollback()

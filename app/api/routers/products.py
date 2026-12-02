@@ -19,7 +19,11 @@ router = APIRouter(tags=["products"])
 
 ProductSort = Literal["price", "-price", "name", "-name", "newest"]
 # v1.2 D13: categorías propias (app.taxonomy.CATEGORIES).
-Category = Literal["guitarras", "amplificadores", "pedales", "pedaleras", "cables", "accesorios"]
+Category = Literal["guitarras", "amplificadores", "pedales", "pedaleras", "accesorios"]
+# v1.5: subcategorías de accesorios (app.taxonomy.SUBCATEGORIES).
+Subcategory = Literal["cables", "correas", "forros", "soportes", "cuerdas", "puas", "afinadores",
+                      "capos", "limpieza", "interfaces", "ecualizadores", "energia",
+                      "inalambricos", "repuestos", "otros"]
 _ERRORS = {404: {"model": ErrorOut}, 503: {"model": ErrorOut}}
 
 
@@ -32,7 +36,8 @@ def _to_product(row) -> ProductOut:
     )
     return ProductOut(
         id=product.id, name=product.name, brand=product.brand, model=product.model,
-        category=product.category, description=product.description,
+        category=product.category, subcategory=product.subcategory,
+        description=product.description,
         image_url=product.image_url, created_at=product.created_at, best_offer=best,
         offers_count=offers_count or 0, stores_count=stores_count or 0,
     )
@@ -64,6 +69,7 @@ def list_products(
     q: Annotated[str | None, Query(max_length=100)] = None,
     store: str | None = None,
     category: Category | None = None,
+    subcategory: Subcategory | None = None,
     source_category: str | None = None,
     brand: Annotated[str | None, Query(max_length=100)] = None,
     min_price: Price = None,
@@ -94,6 +100,8 @@ def list_products(
         )
     if category:
         conds.append(Product.category == category)
+    if subcategory:
+        conds.append(Product.subcategory == subcategory)
     if source_category:
         conds.append(
             exists().where(

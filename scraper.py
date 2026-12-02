@@ -185,6 +185,7 @@ class Product:
     categories: tuple[str, ...]  # slugs de WooCommerce; se exporta como lista JSON
     image_url: str | None = None  # v1.1: miniatura de la primera imagen (https)
     category: str | None = None  # v1.2: clase de app.taxonomy
+    subcategory: str | None = None  # v1.5: subcategoría de accesorios
 
 
 @dataclass(frozen=True)
@@ -383,15 +384,15 @@ def fetch_catalog(
 
 def classify_products(products: list[Product]) -> tuple[list[Product], list[int]]:
     """v1.2 D3/D10: asigna la clase propia; sin clase → ids fuera del catálogo."""
-    from app.taxonomy import classify
+    from app.taxonomy import classify_full
 
     kept, out = [], []
     for p in products:
-        category = classify(p.name, p.categories)
+        category, subcategory = classify_full(p.name, p.categories)
         if category is None:
             out.append(p.id)
         else:
-            kept.append(replace(p, category=category))
+            kept.append(replace(p, category=category, subcategory=subcategory))
     return kept, out
 
 

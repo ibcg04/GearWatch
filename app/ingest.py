@@ -47,6 +47,7 @@ class OfferData:
     categories: list[str]
     image_url: str | None = None  # v1.1
     category: str | None = None  # v1.2: clase propia (app.taxonomy)
+    subcategory: str | None = None  # v1.5: subcategoría de accesorios
 
 
 @dataclass(frozen=True)
@@ -130,9 +131,15 @@ def _parse_offer(raw: Any, index: int) -> OfferData:
 
         if category not in CATEGORIES:
             raise bad(f"category desconocida: {category!r}")
+    subcategory = raw.get("subcategory")
+    if subcategory is not None:
+        from app.taxonomy import SUBCATEGORIES
+
+        if subcategory not in SUBCATEGORIES or category != "accesorios":
+            raise bad(f"subcategory inválida: {subcategory!r}")
     return OfferData(
         str(pid), name, price.quantize(Decimal("0.01")), currency, url, in_stock, list(cats), image,
-        category,
+        category, subcategory,
     )
 
 
@@ -236,14 +243,16 @@ def _product_for_new_offer(
     norm = normalize(data.name)
     if norm.match_key is None:
         product = Product(name=data.name, brand=norm.brand, model=norm.model,
-                          image_url=data.image_url, category=data.category)
+                          image_url=data.image_url, category=data.category,
+                          subcategory=data.subcategory)
         session.add(product)
         return product
     # El predicado WHERE es obligatorio para que PostgreSQL infiera el índice parcial.
     session.execute(
         pg_insert(Product)
         .values(name=data.name, brand=norm.brand, model=norm.model, match_key=norm.match_key,
-                image_url=data.image_url, category=data.category)
+                image_url=data.image_url, category=data.category,
+                          subcategory=data.subcategory)
         .on_conflict_do_nothing(
             index_elements=[Product.match_key], index_where=Product.match_key.isnot(None)
         )
@@ -259,7 +268,7 @@ def _product_for_new_offer(
     # La tienda ya tiene una oferta en ese producto: no se une y se bloquea el producto nuevo.
     report.unmatched_same_store += 1
     lone = Product(name=data.name, brand=norm.brand, model=norm.model, match_locked=True,
-                   image_url=data.image_url, category=data.category)
+                   image_url=data.image_url, category=data.category, subcategory=data.subcategory)
     session.add(lone)
     return lone
 
@@ -342,6 +351,7 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
                 # v1.2 D11: la clase se fija una vez; solo se rellena si falta.
                 if data.category and offer.product.category is None:
                     offer.product.category = data.category
+                    offer.product.subcategory = data.subcategory
                 offer.last_seen_at = export.scraped_at
                 if not offer.is_listed:  # D2: reaparece
                     offer.is_listed = True
