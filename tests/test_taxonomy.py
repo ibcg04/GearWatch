@@ -111,3 +111,15 @@ def test_main_categories_have_no_subcategory():
     assert classify_full("BOSS DS-1 Pedal de distorsión") == ("pedales", None)
     assert classify_full("Pedalera Mooer GE150") == ("pedaleras", None)
     assert classify_full("Guitarra Fender Stratocaster") == ("guitarras", None)
+
+
+@pytest.mark.parametrize("name,cats,expected", [
+    ("DUNLOP 483P01MD WHITE CLASCS-12/PLYPK", ["accesorios-de-guitarra-271", "vitelas-946"], ("accesorios", "puas")),
+    ("DUNLOP M294 MXR SUGAR DRIVE – EA", ["accesorios-de-guitarra-271", "efectos-de-sonido-2050"], ("pedales", None)),
+    ("ERNIE BALL P09604 PEGWINDER PLUS", ["winders-947"], ("accesorios", "repuestos")),
+    ("Módulo de Efectos ZOOM GM-200", [], ("pedales", None)),
+    ("ZILDJIAN P1201 6″ PAD PRACTICA", ["accesorios-instrumentos-musicales"], (None, None)),
+    ("Vic Firth 5A", ["baquetas", "accesorios-instrumentos-musicales"], (None, None)),
+])
+def test_store_slug_hints_v15(name, cats, expected):
+    assert classify_full(name, cats) == expected

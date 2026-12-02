@@ -62,6 +62,7 @@ _EXCLUDE = (
     "altavoz", "subwoofer", "luz", "luces", "iluminacion", "partitura", "partituras", "atril",
     "atriles", "hdmi", "ethernet", "rj45", "pedal de voz", "vocal", "consola", "mezcladora",
     "cable de poder", "cable de corriente", "power cable", "computadora", "laptop", "celular",
+    "pad de practica", "pad practica", "mallet", "mazo", "caja directa", "di box",
 )
 
 # Accesorios: (subcategoría, frases). La posición en el nombre manda; el orden solo
@@ -115,7 +116,8 @@ _STRING_INSTRUMENT = _GUITAR + ("guit", "bajo", "bajos", "bass")
 _WEAK: tuple[tuple[tuple[str, str | None], tuple[str, ...]], ...] = (
     (("guitarras", None), _GUITAR),
     (("amplificadores", None), ("preamplificador", "preamp")),
-    (("pedales", None), ("overdrive", "distortion", "distorsion", "fuzz", "delay", "reverb",
+    (("pedales", None), ("efectos", "overdrive", "distortion", "distorsion", "fuzz", "delay",
+                         "reverb",
                          "chorus", "looper", "wah", "compressor", "compresor", "booster",
                          "phaser", "flanger", "tremolo", "octaver")),
 )
@@ -173,7 +175,14 @@ _SLUG_MAP: dict[str, tuple[str, str | None]] = {
         "microfonos-de-guitarra", "microfonos-de-guitarra-electrica",
         "repuestos-de-guitarra-electrica", "perillas-para-guitarra", "potenciometros-de-guitarra",
         "pickups-para-guitarra")},
-    **{s: (_X, "puas") for s in ("vitelas-para-guitarra",)},
+    **{s: (_X, "puas") for s in ("vitelas-para-guitarra", "vitelas", "porta-vitelas")},
+    **{s: (_X, "correas") for s in ("seguros",)},
+    **{s: (_X, "soportes") for s in ("soportes", "angulos-para-guitarra")},
+    **{s: (_X, "repuestos") for s in (
+        "microfonos-de-bajo-electrico", "winders", "herramientas", "silencciadores-de-cuerda",
+        "silenciadores-de-cuerda")},
+    **{s: (_X, "cables") for s in ("adaptadores",)},
+    **{s: (_P, None) for s in ("efectos-de-sonido",)},
     **{s: (_X, "otros") for s in (
         "accesorios-de-guitarra", "accesorios-para-guitarra", "accesorios-cuerdas",
         "accesorios-instrumentos-musicales", "cables-y-accesorios", "p-guitarras", "accesorios",
@@ -195,7 +204,15 @@ def _hint(source_categories) -> tuple[str, str | None] | None:
     return (specific or hints or [None])[0]
 
 
+_FOREIGN_SLUGS = frozenset({
+    "baquetas", "baterias", "bateria", "percusion", "accesorios-de-bateria", "pad", "zildjian",
+    "pdp", "regaltip", "teclados", "pianos", "accesorios-de-viento", "violines",
+})
+
+
 def classify_full(name: str, source_categories=()) -> tuple[str | None, str | None]:
+    if any(_slug(s) in _FOREIGN_SLUGS for s in source_categories):
+        return None, None  # «Baquetas», «Zildjian»… llegan por categorías amplias
     toks = tokens(_BUNDLE_RE.split(name, maxsplit=1)[0])
     full = tokens(name)
     hint = _hint(source_categories)
