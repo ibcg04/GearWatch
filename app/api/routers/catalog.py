@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session
 from app.api.routers.offers import Limit, OffsetQ
+from app.api.routers.products import Category, Subcategory
 from app.api.schemas import Deal, ErrorOut, Facet, FacetsOut, Page, StoreRef
 from app.models import Offer, PriceHistory, Product, Store
 
@@ -14,13 +15,28 @@ router = APIRouter(tags=["catalog"])
 
 
 @router.get("/facets", response_model=FacetsOut, responses={503: {"model": ErrorOut}})
-def facets(session: Session = Depends(get_session)):
-    """D14: productos distintos por marca normalizada y por categoría de oferta."""
+def facets(
+    category: Category | None = None,
+    subcategory: Subcategory | None = None,
+    session: Session = Depends(get_session),
+):
+    """D14: productos distintos por marca normalizada y por categoría propia.
+
+    v1.8: las marcas se cuentan dentro de la categoría (y subcategoría) elegida, sobre
+    productos con alguna oferta publicada; las categorías y subcategorías siguen siendo
+    globales para que los chips no cambien al navegar.
+    """
+    listed = exists().where(Offer.product_id == Product.id, Offer.is_listed.is_(True))
+    scope = [listed]
+    if category:
+        scope.append(Product.category == category)
+    if subcategory:
+        scope.append(Product.subcategory == subcategory)
     trimmed = func.trim(Product.brand)
     key = func.lower(trimmed)
     forms = (
         select(key.label("k"), trimmed.label("form"), func.count().label("n"))
-        .where(Product.brand.isnot(None), trimmed != "")
+        .where(Product.brand.isnot(None), trimmed != "", *scope)
         .group_by(key, trimmed)
         .subquery()
     )
@@ -37,7 +53,6 @@ def facets(session: Session = Depends(get_session)):
         .order_by(ranked.c.total.desc(), ranked.c.form.asc())
     ).all()
     # v1.2 D4/D13: categorías propias, contando productos con alguna oferta publicada.
-    listed = exists().where(Offer.product_id == Product.id, Offer.is_listed.is_(True))
     n = func.count(Product.id)
     categories = session.execute(
         select(Product.category, n).where(Product.category.isnot(None), listed)

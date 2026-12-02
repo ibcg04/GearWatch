@@ -159,7 +159,8 @@ export const api = {
     getJson<ProductHistory>(`/products/${id}/history`, signal),
   stats: (id: number, signal?: AbortSignal) =>
     getJson<{ product_id: number; stats: PriceStats[] }>(`/products/${id}/price-stats`, signal),
-  facets: (signal?: AbortSignal) => getJson<Facets>("/facets", signal),
+  /** v1.8: las marcas se cuentan dentro de la categoría/subcategoría indicada. */
+  facets: (qs = "", signal?: AbortSignal) => getJson<Facets>(`/facets${qs}`, signal),
   deals: (qs: string, signal?: AbortSignal) => getJson<Page<Deal>>(`/deals${qs}`, signal),
 };
 
