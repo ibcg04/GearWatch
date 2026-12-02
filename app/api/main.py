@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.observability import RequestIdMiddleware, unhandled_error_handler
-from app.api.routers import account, catalog, health, history, offers, products, stores
+from app.api.routers import account, catalog, cron, health, history, offers, products, stores
 
 logger = logging.getLogger("gearwatch.api")
 
@@ -46,5 +46,5 @@ async def database_error_handler(request: Request, exc: SQLAlchemyError) -> JSON
     return JSONResponse(status_code=503, content=DB_UNAVAILABLE)
 
 
-for module in (health, stores, products, offers, history, catalog, account):
+for module in (health, stores, products, offers, history, catalog, account, cron):
     app.include_router(module.router)

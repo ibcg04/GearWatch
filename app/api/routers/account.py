@@ -75,6 +75,19 @@ class TokenOut(BaseModel):
     expires_at: datetime
 
 
+def client_ip(request: Request) -> str:
+    """v1.7: tras el borde de Vercel la IP real llega en una cabecera que el borde fija
+    (configurable con CLIENT_IP_HEADER); sin ella, el par directo (uvicorn/nginx, v0.9 D12)."""
+    from app.config import get_setting
+
+    header = get_setting("CLIENT_IP_HEADER")
+    if header:
+        value = request.headers.get(header, "").split(",")[0].strip()
+        if value:
+            return value[:64]
+    return request.client.host if request.client else "unknown"
+
+
 def _unauthorized() -> HTTPException:
     return HTTPException(status_code=401, detail=_401["detail"],
                          headers={"WWW-Authenticate": "Bearer"})
@@ -132,7 +145,7 @@ def register(body: Credentials, session: Session = Depends(get_session)):
              responses={401: {"model": ErrorOut}, 429: {"model": ErrorOut}})
 def login(body: Credentials, request: Request, session: Session = Depends(get_session)):
     email = normalize_email(body.email)
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     # D15: comprobación y registro del intento bajo un lock por correo, en una transacción.
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('login:' || :e, 0))"),
                     {"e": email})

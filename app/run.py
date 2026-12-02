@@ -58,8 +58,14 @@ def collect(source: SourceConfig) -> Export:
     products, discarded, received, expected, out_of_catalog = scraper.fetch_catalog(source)
     if not products:
         raise ValueError("ningún producto válido")
+    from pathlib import Path
+
+    from app.config import get_setting
+
+    export_dir = get_setting("EXPORT_DIR")  # v1.7: /tmp en Vercel
+    extra = {"output_dir": Path(export_dir)} if export_dir else {}
     path = scraper.export_json(products, discarded, received, expected, source=source,
-                               out_of_catalog=out_of_catalog)
+                               out_of_catalog=out_of_catalog, **extra)
     return load_export(path)
 
 
