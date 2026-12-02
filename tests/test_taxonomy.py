@@ -77,7 +77,7 @@ def test_slug_fallback_and_vocabulary():
     assert classify("SCHECTER Hellraiser Hybrid PT-7", ["guitarras-electricas"]) == "guitarras"
     assert classify_full("Producto sin pistas", ["otra"]) == ("accesorios", "otros")
     assert tokens("Guitarra Eléctrica ÁÉÍ") == ["guitarra", "electrica", "aei"]
-    assert len(CATEGORIES) == 5
+    assert len(CATEGORIES) == 6
 
 
 # --- v1.5: accesorios como «todo lo demás», con subcategoría -------------------------
@@ -122,4 +122,24 @@ def test_main_categories_have_no_subcategory():
     ("Vic Firth 5A", ["baquetas", "accesorios-instrumentos-musicales"], (None, None)),
 ])
 def test_store_slug_hints_v15(name, cats, expected):
+    assert classify_full(name, cats) == expected
+
+
+# --- v1.6: bajos ------------------------------------------------------------------
+
+@pytest.mark.parametrize("name,cats,expected", [
+    ("Bajo eléctrico Fender Precision", [], ("bajos", None)),
+    ("Fender Jazz Bass", [], ("bajos", None)),
+    ("FENDER 0146472578 75TH ANNI PLYR II P BASS MN AZG", ["guitarras-1018"], ("bajos", None)),
+    ("Ibanez SR300E", ["bajos-electricos-963"], ("bajos", None)),
+    ("Amplificador de bajo Ampeg BA-110", [], ("amplificadores", None)),
+    ("Ampeg Rocket Bass RB-108", ["amplificador-de-bajo"], ("amplificadores", None)),
+    ("EHX Bass Big Muff Fuzz", [], ("pedales", None)),
+    ("Cuerdas para bajo D'Addario EXL170", [], ("accesorios", "cuerdas")),
+    ("Funda para bajo Gator", [], ("accesorios", "forros")),
+    ("Correa Guitar/Bass Ernie Ball", [], ("accesorios", "correas")),
+    ("Contrabajo Stagg", [], (None, None)),
+    ("Sub bajo activo 18", [], (None, None)),
+])
+def test_bass(name, cats, expected):
     assert classify_full(name, cats) == expected

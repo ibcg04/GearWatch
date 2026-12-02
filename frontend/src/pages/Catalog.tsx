@@ -26,6 +26,7 @@ export const SUBCATEGORY_LABELS: Record<string, string> = {
 };
 export const CATEGORY_LABELS: Record<string, string> = {
   guitarras: "Guitarras",
+  bajos: "Bajos",
   amplificadores: "Amplificadores",
   pedales: "Pedales",
   pedaleras: "Pedaleras",

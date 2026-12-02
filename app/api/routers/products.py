@@ -19,7 +19,7 @@ router = APIRouter(tags=["products"])
 
 ProductSort = Literal["price", "-price", "name", "-name", "newest"]
 # v1.2 D13: categorías propias (app.taxonomy.CATEGORIES).
-Category = Literal["guitarras", "amplificadores", "pedales", "pedaleras", "accesorios"]
+Category = Literal["guitarras", "bajos", "amplificadores", "pedales", "pedaleras", "accesorios"]
 # v1.5: subcategorías de accesorios (app.taxonomy.SUBCATEGORIES).
 Subcategory = Literal["cables", "correas", "forros", "soportes", "cuerdas", "puas", "afinadores",
                       "capos", "limpieza", "interfaces", "ecualizadores", "energia",
