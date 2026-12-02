@@ -75,3 +75,14 @@ button:disabled { opacity: 0.4; cursor: default; }
 .follow { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 12px 0; }
 button.link { background: none; border: none; color: var(--muted); padding: 0; }
 .banner { margin-bottom: 16px; }
+
+/* v1.1: imágenes de producto */
+.product-img { display: block; width: 100%; object-fit: contain; background: #fff; border-radius: 6px; }
+.product-img.card { aspect-ratio: 1 / 1; }
+.product-img.large { width: 280px; max-width: 100%; aspect-ratio: 1 / 1; border: 1px solid var(--line); }
+.product-img.thumb { width: 56px; height: 56px; }
+.product-img.placeholder { display: flex; align-items: center; justify-content: center; color: #c4c4bc; background: #f0f0ec; }
+.product-img.placeholder svg { width: 40%; height: 40%; }
+.product-head { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 8px; }
+.product-head > div { flex: 1 1 280px; }
+.deals li { grid-template-columns: 56px 80px 1fr auto auto; }

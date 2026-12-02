@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, formatMoney } from "../api";
 import FollowForm from "../components/FollowForm";
 import PriceChart from "../components/PriceChart";
+import ProductImage from "../components/ProductImage";
 import { ErrorNotice, Loading } from "../components/Status";
 import { useApi } from "../useApi";
 
@@ -24,10 +25,15 @@ export default function ProductDetail() {
       <p>
         <Link to="/">← Volver al catálogo</Link>
       </p>
-      <h1>{product.name}</h1>
-      <p className="muted">
-        {[product.brand, product.model].filter(Boolean).join(" · ") || "Marca no identificada"}
-      </p>
+      <div className="product-head">
+        <ProductImage src={product.image_url} alt={product.name} size="large" />
+        <div>
+          <h1>{product.name}</h1>
+          <p className="muted">
+            {[product.brand, product.model].filter(Boolean).join(" · ") || "Marca no identificada"}
+          </p>
+        </div>
+      </div>
 
       <FollowForm productId={product.id} currency={currency} />
 

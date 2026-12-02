@@ -1,6 +1,7 @@
 import { type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, formatMoney, query } from "../api";
+import ProductImage from "../components/ProductImage";
 import { Empty, ErrorNotice, Loading } from "../components/Status";
 import { useApi } from "../useApi";
 
@@ -120,6 +121,9 @@ export default function Catalog() {
             <ul className="grid">
               {products.data.items.map((p) => (
                 <li key={p.id} className="card">
+                  <Link to={`/products/${p.id}`} tabIndex={-1} aria-hidden="true">
+                    <ProductImage src={p.image_url} alt={p.name} />
+                  </Link>
                   <Link to={`/products/${p.id}`}>
                     <span className="name">{p.name}</span>
                   </Link>

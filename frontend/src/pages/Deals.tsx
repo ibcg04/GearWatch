@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { api, formatMoney, query } from "../api";
+import ProductImage from "../components/ProductImage";
 import { Empty, ErrorNotice, Loading } from "../components/Status";
 import { useApi } from "../useApi";
 
@@ -18,6 +19,7 @@ export default function Deals() {
           <ol className="deals">
             {deals.data.items.map((d) => (
               <li key={d.offer_id}>
+                <ProductImage src={d.image_url} alt={d.product_name} size="thumb" />
                 <span className="tag good">−{d.discount_pct} %</span>
                 <Link to={`/products/${d.product_id}`}>{d.product_name}</Link>
                 <span className="muted">{d.store.name}</span>

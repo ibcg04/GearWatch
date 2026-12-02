@@ -106,6 +106,7 @@ export interface Deal {
   offer_id: number;
   product_id: number;
   product_name: string;
+  image_url?: string | null;
   store: StoreRef;
   currency: string;
   current_price: Money;
@@ -225,6 +226,7 @@ export interface Me {
 export interface Watch {
   product_id: number;
   product_name: string;
+  image_url?: string | null;
   target_price: Money | null;
   currency: string | null;
   notified_price: Money | null;
