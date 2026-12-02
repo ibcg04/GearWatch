@@ -1,4 +1,4 @@
-"""Modelo de datos v0.3: Store, Product, Offer."""
+"""Modelo de datos: Store, Product, Offer (v0.3), SourceRun (v0.5), PriceHistory (v0.6)."""
 from datetime import datetime
 from decimal import Decimal
 
@@ -100,5 +100,27 @@ class SourceRun(Base):
     received: Mapped[int | None] = mapped_column()
     created: Mapped[int | None] = mapped_column()
     updated: Mapped[int | None] = mapped_column()
+    price_changes: Mapped[int | None] = mapped_column()
+    availability_changes: Mapped[int | None] = mapped_column()
 
     store: Mapped[Store] = relationship()
+
+
+class PriceHistory(Base):
+    """Un punto por creación o cambio de precio/moneda/stock de una oferta (v0.6, D1-D3)."""
+
+    __tablename__ = "price_history"
+    __table_args__ = (
+        UniqueConstraint("offer_id", "observed_at", name="uq_price_history_offer_observed"),
+        CheckConstraint("price > 0", name="ck_price_history_price_positive"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_price_history_currency_format"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    offer_id: Mapped[int] = mapped_column(ForeignKey("offers.id"))
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String(3))
+    in_stock: Mapped[bool] = mapped_column(Boolean)
+
+    offer: Mapped[Offer] = relationship()

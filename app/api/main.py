@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api.routers import health, offers, products, stores
+from app.api.routers import health, history, offers, products, stores
 
 logger = logging.getLogger("gearwatch.api")
 
@@ -13,7 +13,7 @@ DB_UNAVAILABLE = {"detail": "database unavailable"}
 
 app = FastAPI(
     title="GearWatch API",
-    version="0.4.0",
+    version="0.6.0",
     description="Consulta de productos, tiendas y ofertas de equipo musical (solo lectura).",
 )
 
@@ -27,5 +27,5 @@ async def database_error_handler(request: Request, exc: SQLAlchemyError) -> JSON
     return JSONResponse(status_code=503, content=DB_UNAVAILABLE)
 
 
-for module in (health, stores, products, offers):
+for module in (health, stores, products, offers, history):
     app.include_router(module.router)

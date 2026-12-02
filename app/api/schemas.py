@@ -103,3 +103,44 @@ class HealthOut(BaseModel):
 
 class ErrorOut(BaseModel):
     detail: str
+
+
+# --- v0.6: historial (D14) ----------------------------------------------------
+
+
+class HistoryPoint(BaseModel):
+    observed_at: datetime
+    price: Money
+    currency: str
+    in_stock: bool
+
+
+class PriceStats(BaseModel):
+    currency: str
+    min_price: Money
+    min_at: datetime
+    max_price: Money
+    max_at: datetime
+    first_price: Money
+    first_at: datetime
+    last_price: Money
+    last_at: datetime
+    points: int
+
+
+class ProductPriceStats(BaseModel):
+    product_id: int
+    stats: list[PriceStats]
+
+
+class PriceChange(BaseModel):
+    offer_id: int
+    product_id: int
+    store_slug: str
+    observed_at: datetime
+    currency: str
+    price: Money
+    previous_price: Money
+    in_stock: bool
+    previous_in_stock: bool
+    kind: str  # price | availability | both | currency

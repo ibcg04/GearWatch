@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-02",
+  "migration_backfill": {"offers": 57, "price_history": 57},
+  "run_1": {
+    "importmusic-ec": {"refreshed": 22, "price_changes": 0, "availability_changes": 0},
+    "ditronics-ec": {"updated": 1, "refreshed": 34, "price_changes": 0, "availability_changes": 1}
+  },
+  "run_2": {
+    "importmusic-ec": {"refreshed": 22, "price_changes": 0, "availability_changes": 0},
+    "ditronics-ec": {"refreshed": 35, "price_changes": 0, "availability_changes": 0}
+  },
+  "price_history_after": 58
+}
