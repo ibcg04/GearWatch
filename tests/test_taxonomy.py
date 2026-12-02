@@ -27,6 +27,8 @@ from app.taxonomy import CATEGORIES, classify, tokens
     ("VALETON – GP-180 – Mini AMP Modeler and FX Processor", [], "pedaleras"),
     ("Pedal de Efectos MOOER GE200 PRO | Para Guitarra", ["pedaleras-multiefectos"], "pedaleras"),
     ("PEDALTRAIN – Metro 20 – 50 x 20 CM – Hard Case", [], "pedaleras"),
+    ("Nux MG-50LI WH | Pedal Multiefectos para Guitarra", ["pedaleras"], "pedaleras"),
+    ("Boss ME-80 | Pedal multiefecto", [], "pedaleras"),
     # cables, correas, forros
     ("Cable para instrumento 3m Fender", [], "cables"),
     ("Evidence Audio – SIS PLUG – Conector para Pedales", [], "cables"),

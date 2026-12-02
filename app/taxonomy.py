@@ -131,8 +131,9 @@ def classify(name: str, source_categories: list[str] | tuple[str, ...] = ()) -> 
         return "guitarras"  # en español el tipo va primero: «Guitarra X … EB/ estuche»
     if strong:
         found = min(strong)[2]
-        # La tienda distingue multiefectos de pedales sueltos mejor que el nombre.
-        if found == "pedales" and hint == "pedaleras":
+        # «Pedal multiefectos» es una pedalera: «pedal» es genérico. La tienda también
+        # distingue multiefectos de pedales sueltos mejor que el nombre.
+        if found == "pedales" and (hint == "pedaleras" or any(c == "pedaleras" for _, _, c in strong)):
             return "pedaleras"
         return found
     if weak:

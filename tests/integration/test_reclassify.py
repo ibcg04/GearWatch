@@ -41,3 +41,13 @@ def test_fill_unclassified_conflict_and_idempotence(db):
     assert categories(db) == ["pedales", None, None, "guitarras", "forros", "cables"]
     again = reclassify(db)
     assert (again.filled, again.unclassified, again.conflicts) == (0, 1, 1)
+
+
+def test_force_recomputes_existing_categories(db):
+    seed(db, [("a", [("Boss ME-80 | Pedal multiefecto", [], True)])])
+    with db.begin() as c:
+        c.execute(text("UPDATE products SET category = 'pedales'"))
+    assert reclassify(db).filled == 0  # sin --force no toca lo ya clasificado
+    assert reclassify(db, force=True).filled == 1
+    assert categories(db) == ["pedaleras"]
+    assert reclassify(db, force=True).filled == 0  # idempotente

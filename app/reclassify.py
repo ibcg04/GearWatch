@@ -1,8 +1,9 @@
 """Rellena `products.category` de productos existentes (v1.2, D9, D11, D14).
 
-Uso: python -m app.reclassify [--dry-run]
+Uso: python -m app.reclassify [--dry-run] [--force]
 
-Solo escribe productos con `category IS NULL`. La clase sale de la oferta publicada de
+Por defecto solo escribe productos con `category IS NULL`; `--force` recalcula todos
+(para aplicar correcciones del clasificador). La clase sale de la oferta publicada de
 menor id (si no hay, la no publicada de menor id). Si las ofertas del producto dan clases
 distintas, no se escribe y se cuenta como conflicto. Todo en una transacción.
 """
@@ -28,12 +29,13 @@ class ReclassifyReport:
     conflicts: int = 0
 
 
-def reclassify(engine: Engine, dry_run: bool = False) -> ReclassifyReport:
+def reclassify(engine: Engine, dry_run: bool = False, force: bool = False) -> ReclassifyReport:
     report = ReclassifyReport()
     with Session(engine) as session, session.begin():
         session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": ADVISORY_LOCK_KEY})
         products = session.execute(
-            select(Product).where(Product.category.is_(None)).order_by(Product.id)
+            select(Product).where(True if force else Product.category.is_(None))
+            .order_by(Product.id)
         ).scalars().all()
         for product in products:
             offers = session.execute(
@@ -46,7 +48,7 @@ def reclassify(engine: Engine, dry_run: bool = False) -> ReclassifyReport:
                 report.conflicts += 1
             elif not classes or classes[0] is None:
                 report.unclassified += 1
-            else:
+            elif product.category != classes[0]:
                 product.category = classes[0]
                 report.filled += 1
         if dry_run:
@@ -57,12 +59,14 @@ def reclassify(engine: Engine, dry_run: bool = False) -> ReclassifyReport:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Rellena la categoría propia de los productos.")
     parser.add_argument("--dry-run", action="store_true", help="calcula sin escribir")
+    parser.add_argument("--force", action="store_true",
+                        help="recalcula también productos que ya tienen categoría")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     from app.db import make_engine
 
     engine = make_engine()
     try:
-        r = reclassify(engine, dry_run=args.dry_run)
+        r = reclassify(engine, dry_run=args.dry_run, force=args.force)
     finally:
         engine.dispose()
     prefix = "[dry-run] " if args.dry_run else ""
