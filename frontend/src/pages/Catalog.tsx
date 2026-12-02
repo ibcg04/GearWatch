@@ -1,6 +1,6 @@
-import { type FormEvent } from "react";
+import { type FormEvent, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, formatMoney, query } from "../api";
+import { api, type Facets, formatMoney, query } from "../api";
 import ProductImage from "../components/ProductImage";
 import { Empty, ErrorNotice, Loading } from "../components/Status";
 import { useApi } from "../useApi";
@@ -49,7 +49,12 @@ export default function Catalog() {
   const qs = query({ ...filters, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
 
   const products = useApi((s) => api.products(qs, s), [qs]);
-  const facets = useApi((s) => api.facets(s), []);
+  const facetsQs = query({ category: filters.category, subcategory: filters.subcategory });
+  const facets = useApi((s) => api.facets(facetsQs, s), [facetsQs]);
+  // Mientras llegan las facetas de la nueva categoría se muestran las anteriores (sin parpadeo).
+  const lastFacets = useRef<Facets | null>(null);
+  if (facets.status === "ok") lastFacets.current = facets.data;
+  const shown = lastFacets.current;
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -87,9 +92,14 @@ export default function Catalog() {
     setParams(next);
   }
 
-  const brands = facets.status === "ok" ? facets.data.brands : [];
-  const categories = facets.status === "ok" ? facets.data.categories : [];
-  const subcategories = facets.status === "ok" ? (facets.data.subcategories ?? []) : [];
+  const scopedBrands = shown?.brands ?? [];
+  // La marca elegida se conserva aunque no tenga productos en esta categoría.
+  const brands =
+    filters.brand && !scopedBrands.some((b) => b.name.toLowerCase() === filters.brand.toLowerCase())
+      ? [...scopedBrands, { name: filters.brand, count: 0 }]
+      : scopedBrands;
+  const categories = shown?.categories ?? [];
+  const subcategories = shown?.subcategories ?? [];
 
   return (
     <section>

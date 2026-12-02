@@ -254,3 +254,14 @@ describe("accessory subcategories", () => {
     expect(screen.queryByRole("navigation", { name: "Tipo de accesorio" })).toBeNull();
   });
 });
+
+describe("brand counts per category", () => {
+  it("asks the facets for the selected category and keeps a selected brand", async () => {
+    const calls = stubApi({ "/products": page([PRODUCT]),
+      "/facets": { brands: [{ name: "Fender", count: 40 }], categories: [{ name: "guitarras", count: 50 }] } });
+    renderAt("/?category=guitarras&brand=Boss");
+    expect(await screen.findByText("Fender (40)")).toBeTruthy();
+    expect(screen.getByText("Boss (0)")).toBeTruthy();
+    expect(calls.some((c) => c === "/api/facets?category=guitarras")).toBe(true);
+  });
+});

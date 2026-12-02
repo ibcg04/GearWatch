@@ -176,3 +176,26 @@ def test_ingest_rejects_subcategory_outside_accesorios():
         parse_export({"store": "importmusic-ec", "scraped_at": T0.isoformat(), "products": [
             {"id": 1, "name": "x", "price": "1.00", "currency": "USD", "url": "https://x/1",
              "in_stock": True, "categories": [], "category": "pedales", "subcategory": "capos"}]})
+
+
+def test_brand_counts_follow_the_selected_category(client, db):
+    """v1.8: «Fender (2)» dentro de guitarras, no el total de productos Fender."""
+    from app.ingest import parse_export
+
+    rows = [(1, "Fender Stratocaster", "guitarras", None), (2, "Fender Telecaster", "guitarras", None),
+            (3, "Fender Mustang LT25", "amplificadores", None), (4, "Fender cable 3m", "accesorios", "cables"),
+            (5, "Boss DS-1", "pedales", None), (6, "Gibson Les Paul", "guitarras", None)]
+    ingest(db, parse_export({"store": "importmusic-ec", "scraped_at": T0.isoformat(), "products": [
+        {"id": i, "name": n, "price": "10.00", "currency": "USD", "url": f"https://x/{i}",
+         "in_stock": True, "categories": [], "category": c, "subcategory": s} for i, n, c, s in rows]}))
+    with db.begin() as c:
+        c.execute(text("UPDATE products SET brand = split_part(name, ' ', 1)"))
+    brands = lambda q: {b["name"]: b["count"] for b in get(client, f"/facets{q}")["brands"]}
+    assert brands("") == {"Fender": 4, "Boss": 1, "Gibson": 1}
+    assert brands("?category=guitarras") == {"Fender": 2, "Gibson": 1}
+    assert brands("?category=accesorios&subcategory=cables") == {"Fender": 1}
+    assert brands("?category=bajos") == {}
+    # Las categorías no cambian al filtrar (los chips mantienen sus totales).
+    assert {c["name"] for c in get(client, "/facets?category=guitarras")["categories"]} == {
+        "guitarras", "amplificadores", "accesorios", "pedales"}
+    assert client.get("/facets?category=nope").status_code == 422
