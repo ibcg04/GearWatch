@@ -6,7 +6,7 @@ Registro de autorización y de límites de uso (v0.5, D1).
 |---|---|
 | Sitio | https://ditronics.ec |
 | Acceso | WooCommerce Store API pública: `/wp-json/wc/store/v1/products?category=303&per_page=100` |
-| Categoría | `pedaleras` (id 303, "Pedales de Efectos") |
+| Categorías | v1.2: guitarras 129/128/130, amplificadores-de-guitarra 278, pedaleras 303, cables-y-accesorios 656 (antes solo 303) |
 | Fecha de revisión | 2026-12-01 |
 
 ## Revisión de `robots.txt` (2026-12-01)
@@ -22,7 +22,7 @@ Se leyó https://ditronics.ec/terminos-condiciones/ buscando por palabras clave 
 - User-Agent identificado: `GearWatch/<versión> (+personal learning project)`.
 - `per_page=100`, 1 s de pausa entre páginas, reintentos acotados con `Retry-After` (ver `scraper.py`).
 - Uso manual: como mucho una ejecución diaria. No hay ejecución periódica hasta v0.6.
-- Se guardan solo datos comerciales públicos del catálogo: nombre, precio, moneda, URL, stock y categorías. No se guardan imágenes ni descripciones.
+- Se guardan solo datos comerciales públicos del catálogo: nombre, precio, moneda, URL, stock, categorías y la URL de la miniatura (v1.1: la imagen se enlaza, no se copia). No se guardan descripciones.
 - Sin evadir protecciones: ante un `403`/`429` persistente o una página anti-bot la fuente falla y queda registrada en `source_runs`.
 
 ## Interruptor de desactivación

@@ -43,7 +43,7 @@ ECMUSIKA = SourceConfig(
     api_url="https://www.ecmusika.com.ec/wp-json/wc/store/v1/products",
     # guitarras 54/55/56/57, amplificadores-de-instrumentos 78, accesorios-cuerdas 74
     category_ids=(54, 55, 56, 57, 78, 74),
-    enabled=False,
+    enabled=True,  # docs/sources/ecmusika.md: sin términos publicados
 )
 
 AUDIOPRO = SourceConfig(
@@ -54,7 +54,7 @@ AUDIOPRO = SourceConfig(
     # guitarras 129/130/131, amplificadores 136/138/139, pedales 143, pedalboards 161,
     # cables 165, correas 166, estuches 164, otros-accesorios 173
     category_ids=(129, 130, 131, 136, 138, 139, 143, 161, 165, 166, 164, 173),
-    enabled=False,
+    enabled=False,  # docs/sources/audiopro.md: términos prohíben acceso automatizado
 )
 
 DISTRIMUSIC = SourceConfig(
@@ -67,7 +67,7 @@ DISTRIMUSIC = SourceConfig(
     # correa-de-guitarra 832, estuches de guitarra 843/858
     category_ids=(208, 460, 213, 495, 214, 345, 1031, 572, 857, 1129, 1124, 2261, 387, 832,
                   843, 858),
-    enabled=False,
+    enabled=False,  # docs/sources/distrimusic.md: términos prohíben republicar
 )
 
 SOURCES: dict[str, SourceConfig] = {
