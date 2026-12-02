@@ -22,7 +22,8 @@ IMPORTMUSIC = SourceConfig(
     api_url="https://importmusic.ec/wp-json/wc/store/v1/products",
     # guitarras 41/42/44, amplificador-de-guitarra 52, pedaleras-efectos 97,
     # estuches 280, accesorios-instrumentos-musicales 62, cables 265
-    category_ids=(41, 42, 44, 52, 97, 280, 62, 265, 289),  # v1.5: cuerdas 289
+    # v1.5: cuerdas 289; v1.6: bajos 191, amplificador-de-bajo 195
+    category_ids=(41, 42, 44, 52, 97, 280, 62, 265, 289, 191, 195),
 )
 
 DITRONICS = SourceConfig(
@@ -32,7 +33,8 @@ DITRONICS = SourceConfig(
     api_url="https://ditronics.ec/wp-json/wc/store/v1/products",
     # guitarra-electrica 129, electroacusticas 128, acusticas 130,
     # amplificadores-de-guitarra 278, pedaleras 303, cables-y-accesorios 656
-    category_ids=(129, 128, 130, 278, 303, 656, 1009),  # v1.5: cuerdas 1009
+    # v1.5: cuerdas 1009; v1.6: bajo-electrico 122, amplificadores-de-bajo 162
+    category_ids=(129, 128, 130, 278, 303, 656, 1009, 122, 162),
 )
 
 # v1.2 D2/D15: fuentes nuevas; se activan solo con su ficha en docs/sources/.
@@ -42,7 +44,7 @@ ECMUSIKA = SourceConfig(
     website_url="https://www.ecmusika.com.ec",
     api_url="https://www.ecmusika.com.ec/wp-json/wc/store/v1/products",
     # guitarras 54/55/56/57, amplificadores-de-instrumentos 78, accesorios-cuerdas 74
-    category_ids=(54, 55, 56, 57, 78, 74, 62),  # v1.5: cuerdas 62
+    category_ids=(54, 55, 56, 57, 78, 74, 62, 101),  # v1.5: cuerdas 62; v1.6: bajos 101
     enabled=True,  # docs/sources/ecmusika.md: sin términos publicados
 )
 
@@ -86,7 +88,10 @@ MASMUSIKA = SourceConfig(
                   1804, 2201, 1802, 2200, 2068, 2047, 1343,
                   # v1.5: accesorios-de-guitarra 271 (capos, limpiadores, afinadores…),
                   # cuerdas 287, accesorios-de-efecto 1770, fuentes 2134/2036, otros 2128/1756
-                  271, 287, 1770, 2134, 2036, 2128, 1756),
+                  271, 287, 1770, 2134, 2036, 2128, 1756,
+                  # v1.6: bajos 276/963, amplificadores de bajo 1368/2082, fundas de bajo
+                  # 2088/2094/2093, accesorios-de-bajo 270, multiefectos de bajo 2116
+                  276, 963, 1368, 2082, 2088, 2094, 2093, 270, 2116),
     enabled=True,  # docs/sources/masmusika.md
 )
 
@@ -97,7 +102,8 @@ EQMUSIC = SourceConfig(
     api_url="https://eqmusic.net/wp-json/wc/store/v1/products",
     # guitarras 73/254/74/91/252/340/2233, amplificadores 174, pedales 2173,
     # p-guitarras (accesorios para guitarra) 82
-    category_ids=(73, 254, 74, 91, 252, 340, 2233, 174, 2173, 82, 81),  # v1.5: accesorios 81
+    # v1.5: accesorios 81; v1.6: bajos-electricos 255
+    category_ids=(73, 254, 74, 91, 252, 340, 2233, 174, 2173, 82, 81, 255),
     enabled=True,  # docs/sources/eqmusic.md
 )
 

@@ -149,7 +149,7 @@ def test_ingest_rejects_unknown_category():
     with pytest.raises(IngestError):
         parse_export({"store": "importmusic-ec", "scraped_at": T0.isoformat(), "products": [
             {"id": 1, "name": "x", "price": "1.00", "currency": "USD", "url": "https://x/1",
-             "in_stock": True, "categories": [], "category": "bajos"}]})
+             "in_stock": True, "categories": [], "category": "baterias"}]})
 
 
 def test_subcategory_filter_and_facets(client, db):
