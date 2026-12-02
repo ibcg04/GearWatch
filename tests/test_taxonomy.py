@@ -16,6 +16,7 @@ from app.taxonomy import CATEGORIES, classify, tokens
     # amplificadores
     ("Marshall MG15CFR Reverb – Amplificador de Guitarra", [], "amplificadores"),
     ("Combo de Guitarra Eléctrica VOZ&AUDIO | ZMS001-BK", [], "amplificadores"),
+    ("BOSS KTN-50 Guitar Amplifier", ["guitarras"], "amplificadores"),
     ("SYNERGY – SOLDANO SLO – Módulo Preamplificador para Guitarra Eléctrica", [], "amplificadores"),
     # pedales: «guitar» es adjetivo y los nombres de efecto son débiles
     ("HOTONE – Wong Press – Guitar Wah/Volume/Expression Pedal", [], "pedales"),

@@ -68,7 +68,7 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
                    "multi efectos", "multi effects", "multi effect", "procesador", "processor",
                    "pedalboard", "pedal board", "pedaltrain", "amp modeler", "modeler")),
     ("cables", ("cable", "cables", "patch", "plug a plug", "conector", "conectores", "plug")),
-    ("amplificadores", ("amplificador", "amplificadores", "amp", "amps", "combo", "cabezal",
+    ("amplificadores", ("amplificador", "amplificadores", "amplifier", "amplifiers", "amp", "amps", "combo", "cabezal",
                         "head", "cabinet", "gabinete", "cabina")),
     ("pedales", ("pedal", "pedales")),
 )
