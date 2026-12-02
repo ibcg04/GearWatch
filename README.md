@@ -71,3 +71,21 @@ python -m app.match                          # completa claves y fusiona
 ### Verificación real (2026-12-01)
 
 `python -m app.run` ingirió Import Music (22 productos) y Ditronics (35) y dejó dos filas `ok` en `source_runs`; `app.match` completó 5 claves. **Las dos tiendas no comparten ninguna marca** (Import Music: Ampeg, Hotone, Line 6, Orange, Vox; Ditronics: Boss, Dunlop, Mooer, Nux, Zoom), así que hoy no hay productos para comparar: `min_offers=2` devuelve 0. La unión entre tiendas se prueba con fixtures controlados. La evidencia está en `docs/evidence/v0.5-matching.json`.
+
+## Historial y automatización (v0.6)
+
+```bash
+alembic upgrade head                        # crea price_history y rellena un punto por oferta
+python -m app.run                           # una corrida de todas las fuentes
+python -m app.run --every 360               # repite cada 6 h (mínimo 60 min) hasta Ctrl+C
+```
+
+- **Historial**: `price_history` guarda un punto cuando una oferta se crea o cambia precio, moneda o stock, en la misma transacción. Una corrida sin cambios no escribe nada; `UNIQUE(offer_id, observed_at)` impide duplicados.
+- **Detección de cambios**: cada corrida cuenta `price_changes` y `availability_changes` en `source_runs`.
+- **Concurrencia**: cada fuente toma un lock de PostgreSQL; si ya hay otra corrida de esa fuente, la nueva queda `skipped`. Las corridas `running` de más de 1 h se cierran como `Abandoned`.
+- **API nueva**: `GET /offers/{id}/history`, `GET /products/{id}/price-stats` (mínimo, máximo, primero y último por moneda) y `GET /price-changes?since=` (por defecto, últimos 7 días).
+- **Programación en Windows**: como alternativa a `--every`, crear una tarea en el Programador de tareas que ejecute `.venv\Scripts\python.exe -m app.run` en la carpeta del proyecto.
+
+### Verificación real (2026-12-02)
+
+La migración rellenó 57 puntos (uno por oferta). La primera corrida detectó un cambio de disponibilidad en Ditronics (58 puntos); la segunda, sin cambios, no añadió ninguno. Evidencia en `docs/evidence/v0.6-history.json`.
