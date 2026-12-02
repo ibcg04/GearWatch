@@ -2,7 +2,7 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session
@@ -36,13 +36,12 @@ def facets(session: Session = Depends(get_session)):
         select(ranked.c.form, ranked.c.total).where(ranked.c.rn == 1)
         .order_by(ranked.c.total.desc(), ranked.c.form.asc())
     ).all()
-    pairs = select(
-        Offer.product_id, func.unnest(Offer.source_categories).label("cat")
-    ).where(Offer.is_listed.is_(True)).subquery()
-    n = func.count(func.distinct(pairs.c.product_id))
+    # v1.2 D4/D13: categorías propias, contando productos con alguna oferta publicada.
+    listed = exists().where(Offer.product_id == Product.id, Offer.is_listed.is_(True))
+    n = func.count(Product.id)
     categories = session.execute(
-        select(pairs.c.cat, n).where(func.trim(pairs.c.cat) != "")
-        .group_by(pairs.c.cat).order_by(n.desc(), pairs.c.cat.asc())
+        select(Product.category, n).where(Product.category.isnot(None), listed)
+        .group_by(Product.category).order_by(n.desc(), Product.category.asc())
     ).all()
     return FacetsOut(
         brands=[Facet(name=b, count=int(c)) for b, c in brands],

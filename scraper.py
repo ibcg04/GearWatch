@@ -11,7 +11,7 @@ import time
 import json
 import os
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
@@ -184,6 +184,7 @@ class Product:
     in_stock: bool
     categories: tuple[str, ...]  # slugs de WooCommerce; se exporta como lista JSON
     image_url: str | None = None  # v1.1: miniatura de la primera imagen (https)
+    category: str | None = None  # v1.2: clase de app.taxonomy
 
 
 @dataclass(frozen=True)
@@ -323,6 +324,7 @@ def export_json(
     output_dir: Path = DATA_DIR,
     now: datetime | None = None,
     source: SourceConfig = DEFAULT_SOURCE,
+    out_of_catalog: list[int] | None = None,
 ) -> Path:
     """Escribe data/products_<timestamp>.json de forma atómica y devuelve la ruta.
 
@@ -337,12 +339,13 @@ def export_json(
     payload = {
         "store": source.slug,
         "source": source.api_url,
-        "category": source.category_id,
+        "categories": list(source.category_ids),
         "scraped_at": scraped_at.isoformat(),
         "expected_total": expected_total,
         "received": received,
         "count": len(products),
         "discarded": [asdict(d) for d in discarded],
+        "out_of_catalog": list(out_of_catalog or []),
         "products": [asdict(p) for p in products],
     }
 
@@ -366,13 +369,30 @@ def fetch_catalog(
     Devuelve (productos, descartados, recibidos, total declarado). Lanza FetchError,
     IncompleteCatalog o InvalidProduct si la respuesta no es utilizable.
     """
-    params = {"category": source.category_id, "per_page": PER_PAGE}
+    params = {"category": ",".join(map(str, source.category_ids)), "per_page": PER_PAGE}
     data, expected_total = fetch_all_pages(source.api_url, params)
     products, discarded = parse_products(data)
+    products, out_of_catalog = classify_products(products)
+    if out_of_catalog:
+        logger.info("%s: %d productos fuera del catálogo", source.slug, len(out_of_catalog))
     logger.info("%s: %d productos válidos de %d recibidos", source.slug, len(products), len(data))
     if expected_total is not None and expected_total != len(data):
         logger.warning("La API declaró %d productos y llegaron %d", expected_total, len(data))
-    return products, discarded, len(data), expected_total
+    return products, discarded, len(data), expected_total, out_of_catalog
+
+
+def classify_products(products: list[Product]) -> tuple[list[Product], list[int]]:
+    """v1.2 D3/D10: asigna la clase propia; sin clase → ids fuera del catálogo."""
+    from app.taxonomy import classify
+
+    kept, out = [], []
+    for p in products:
+        category = classify(p.name, p.categories)
+        if category is None:
+            out.append(p.id)
+        else:
+            kept.append(replace(p, category=category))
+    return kept, out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -388,7 +408,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     try:
-        products, discarded, received, expected_total = fetch_catalog(source)
+        products, discarded, received, expected_total, out_of_catalog = fetch_catalog(source)
     except FetchError as exc:
         logger.error("%s", exc)
         return 1

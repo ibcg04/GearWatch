@@ -6,6 +6,15 @@ import { Empty, ErrorNotice, Loading } from "../components/Status";
 import { useApi } from "../useApi";
 
 export const PAGE_SIZE = 24;
+export const CATEGORY_LABELS: Record<string, string> = {
+  guitarras: "Guitarras",
+  amplificadores: "Amplificadores",
+  pedales: "Pedales",
+  pedaleras: "Pedaleras",
+  cables: "Cables",
+  correas: "Correas",
+  forros: "Forros",
+};
 const FILTERS = ["q", "brand", "category", "min_price", "max_price", "in_stock", "sort"] as const;
 const SORTS: [string, string][] = [
   ["", "Relevancia"],
@@ -36,6 +45,15 @@ export default function Catalog() {
     setParams(next);
   }
 
+  /** v1.2: cambiar de categoría conserva los demás filtros y vuelve a la página 1. */
+  function setCategory(value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set("category", value);
+    else next.delete("category");
+    next.delete("page");
+    setParams(next);
+  }
+
   function goTo(p: number) {
     const next = new URLSearchParams(params);
     if (p > 1) next.set("page", String(p));
@@ -49,6 +67,27 @@ export default function Catalog() {
   return (
     <section>
       <h1>Catálogo</h1>
+      <nav className="chips" aria-label="Categorías">
+        <button
+          type="button"
+          className={filters.category ? "chip" : "chip active"}
+          aria-pressed={!filters.category}
+          onClick={() => setCategory("")}
+        >
+          Todo
+        </button>
+        {categories.map((c) => (
+          <button
+            key={c.name}
+            type="button"
+            className={filters.category === c.name ? "chip active" : "chip"}
+            aria-pressed={filters.category === c.name}
+            onClick={() => setCategory(c.name)}
+          >
+            {CATEGORY_LABELS[c.name] ?? c.name} <span className="chip-count">{c.count}</span>
+          </button>
+        ))}
+      </nav>
       <form className="filters" onSubmit={onSubmit} key={params.toString()} role="search">
         <label>
           Buscar
@@ -65,17 +104,7 @@ export default function Catalog() {
             ))}
           </select>
         </label>
-        <label>
-          Categoría
-          <select name="category" defaultValue={filters.category}>
-            <option value="">Todas</option>
-            {categories.map((c) => (
-              <option key={c.name} value={c.name}>
-                {c.name} ({c.count})
-              </option>
-            ))}
-          </select>
-        </label>
+        <input type="hidden" name="category" value={filters.category} />
         <label>
           Precio mín.
           <input name="min_price" type="number" min="0" step="0.01" defaultValue={filters.min_price} />

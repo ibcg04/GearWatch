@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-02",
+  "sources": {
+    "importmusic-ec": {"enabled": true, "created": 180, "refreshed": 22},
+    "ditronics-ec": {"enabled": true, "created": 207, "refreshed": 34, "delisted": 1,
+                     "delisted_note": "PS901 banco de energía: ahora fuera del catálogo (D10)"},
+    "ecmusika-ec": {"enabled": true, "created": 338},
+    "audiopro-ec": {"enabled": false, "reason": "términos prohíben acceso automatizado (docs/sources/audiopro.md)"},
+    "distrimusic-ec": {"enabled": false, "reason": "términos prohíben republicar (docs/sources/distrimusic.md)"}
+  },
+  "listed_products": 756,
+  "classified": 756,
+  "facets_after_reclassify": {"guitarras": 384, "amplificadores": 129, "cables": 92, "pedales": 68,
+                              "forros": 39, "pedaleras": 27, "correas": 17},
+  "products_in_2_or_more_stores": 25,
+  "classifier_vs_store_category": {"evaluated": 1534, "disagreements": 21,
+    "note": "evaluación sobre las 5 tiendas antes de revisar términos; en la mayoría de desacuerdos el nombre es correcto y la categoría de la tienda no"}
+}

@@ -184,3 +184,28 @@ describe("product images", () => {
     expect(await screen.findByRole("img", { name: "Boss DS-1: sin imagen", hidden: true })).toBeTruthy();
   });
 });
+
+describe("category chips", () => {
+  it("lists own categories and keeps other filters when switching", async () => {
+    const facets = { brands: [{ name: "Boss", count: 3 }],
+                     categories: [{ name: "guitarras", count: 9 }, { name: "correas", count: 2 }] };
+    const calls = stubApi({ "/products": page([PRODUCT]), "/facets": facets });
+    renderAt("/?brand=Boss&page=3");
+    fireEvent.click(await screen.findByRole("button", { name: /Correas/ }));
+    expect(location).toBe("/?brand=Boss&category=correas");
+    await screen.findByText("Boss DS-1");
+    expect(calls.at(-1)).toContain("category=correas");
+    expect(screen.getByRole("button", { name: /Correas/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Todo" }));
+    expect(location).toBe("/?brand=Boss");
+  });
+
+  it("keeps the category when applying the filter form", async () => {
+    stubApi({ "/products": page([PRODUCT]), "/facets": FACETS });
+    renderAt("/?category=pedales");
+    await screen.findByText("Boss DS-1");
+    fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: "ds" } });
+    fireEvent.click(screen.getByText("Aplicar"));
+    expect(location).toBe("/?q=ds&category=pedales");
+  });
+});

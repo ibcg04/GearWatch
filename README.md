@@ -163,3 +163,15 @@ En la base de desarrollo: registro, login, un favorito con objetivo por encima d
 ### Verificación real (2026-12-02)
 
 Con `docker-compose.prod.yml` y datos reales: la primera corrida (código previo al ajuste D17) quedó «incompleta» porque ambas tiendas siempre descartan productos con precio 0; tras el ajuste, la corrida es completa, no retira nada (no faltaba nada) y registra `last_full_scan_at`. Registro vía nginx → correo de verificación en la bandeja → enviado por `app.alerts` (mailer de consola). Un token falso da 400 uniforme. Esta verificación destapó que el token se guardaba como JSON `null` en lugar de borrarse; corregido y cubierto por pruebas.
+
+## Más tiendas y categorías (v1.2)
+
+- **Categorías propias**: guitarras, amplificadores, pedales, pedaleras, cables, correas y forros (`app/taxonomy.py`). Cada producto se clasifica por su nombre (reglas por palabra completa, la primera que aparece gana) y, si no basta, por la categoría de la tienda. Lo que no encaja (cuerdas, púas, soportes, afinadores…) no entra al catálogo.
+- **API**: `/products?category=` usa estas categorías (otro valor → 422); el slug de la tienda pasa a `source_category` en `/products` y `/offers`. `/facets` devuelve las categorías propias.
+- **Fuentes**: Import Music, Ditronics y **EcMusika** activas. AudioPro Music y Distrimusic están registradas pero **desactivadas**: sus términos prohíben el acceso automatizado o republicar su material (`docs/sources/`).
+- **Frontend**: chips de categoría sobre el catálogo.
+- `python -m app.reclassify [--dry-run] [--force]` recalcula la categoría de los productos existentes.
+
+### Verificación real (2026-12-02)
+
+756 productos publicados de 3 tiendas, todos clasificados (guitarras 384, amplificadores 129, cables 92, pedales 68, forros 39, pedaleras 27, correas 17); 25 productos ya se comparan entre tiendas. Detalle en `docs/evidence/v1.2-catalog.json`.

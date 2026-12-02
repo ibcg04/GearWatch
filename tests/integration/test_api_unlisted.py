@@ -40,7 +40,7 @@ def test_product_with_only_unlisted_offers_stays_without_best_offer(client, db):
     p = get(client, f"/products/{pid}")
     assert p["best_offer"] is None and (p["offers_count"], p["stores_count"]) == (0, 0)
     assert get(client, "/products?store=importmusic-ec")["total"] == 3
-    assert get(client, "/products?category=pedales")["total"] == 3
+    assert get(client, "/products?source_category=pedales")["total"] == 3
     assert get(client, "/products")["total"] == 4  # el producto sigue en el catálogo
 
 

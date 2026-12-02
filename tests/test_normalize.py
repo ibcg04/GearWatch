@@ -69,3 +69,13 @@ def test_descriptive_words_after_model_are_a_known_false_negative():
 
 def test_is_deterministic():
     assert normalize("Boss DS-1") == normalize("Boss DS-1")
+
+
+# v1.2 D5: marcas nuevas; colores y tipos no entran al modelo.
+@pytest.mark.parametrize("a,b", [
+    ("Marshall MG15CFR Reverb Amplificador", "Amplificador Marshall MG15CFR"),
+    ("Taylor 114ce Natural", "Guitarra electroacústica Taylor 114ce"),
+    ("ESP LTD EC-256 Black", "ESP LTD EC256"),
+])
+def test_new_brands_match_across_wordings(a, b):
+    assert normalize(a).match_key == normalize(b).match_key is not None

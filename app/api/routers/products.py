@@ -18,6 +18,9 @@ from app.models import Offer, Product, Store
 router = APIRouter(tags=["products"])
 
 ProductSort = Literal["price", "-price", "name", "-name", "newest"]
+# v1.2 D13: categorías propias (app.taxonomy.CATEGORIES).
+Category = Literal["guitarras", "amplificadores", "pedales", "pedaleras", "cables", "correas",
+                   "forros"]
 _ERRORS = {404: {"model": ErrorOut}, 503: {"model": ErrorOut}}
 
 
@@ -61,7 +64,8 @@ def _load_product(session: Session, product_id: int) -> ProductOut | None:
 def list_products(
     q: Annotated[str | None, Query(max_length=100)] = None,
     store: str | None = None,
-    category: str | None = None,
+    category: Category | None = None,
+    source_category: str | None = None,
     brand: Annotated[str | None, Query(max_length=100)] = None,
     min_price: Price = None,
     max_price: Price = None,
@@ -90,11 +94,13 @@ def list_products(
             )
         )
     if category:
+        conds.append(Product.category == category)
+    if source_category:
         conds.append(
             exists().where(
                 Offer.product_id == Product.id,
                 Offer.is_listed.is_(True),
-                literal(category) == any_(Offer.source_categories),
+                literal(source_category) == any_(Offer.source_categories),
             )
         )
     if brand and brand.strip():
@@ -152,7 +158,7 @@ def get_product_offers(
     if session.execute(select(Product.id).where(Product.id == product_id)).first() is None:
         raise HTTPException(status_code=404, detail="producto no encontrado")
     return query_offers(
-        session, product_id=product_id, q=None, store=None, category=None, min_price=None,
+        session, product_id=product_id, q=None, store=None, source_category=None, min_price=None,
         max_price=None, in_stock=None, sort=sort, limit=limit, offset=offset,
         include_unlisted=include_unlisted,
     )

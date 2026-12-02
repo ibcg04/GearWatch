@@ -46,6 +46,7 @@ class OfferData:
     in_stock: bool
     categories: list[str]
     image_url: str | None = None  # v1.1
+    category: str | None = None  # v1.2: clase propia (app.taxonomy)
 
 
 @dataclass(frozen=True)
@@ -61,13 +62,16 @@ class Export:
     # Ids de los descartados (p. ej. precio 0): siguen publicados en la tienda.
     # None si algún descarte no trae id: entonces no se sabe qué faltó.
     discarded_ids: frozenset[str] | None = None
+    # v1.2 D10: ids que el clasificador rechazó; NO cuentan como vistos.
+    out_of_catalog: frozenset[str] = frozenset()
 
     @property
     def is_complete(self) -> bool:
         """v1.0 D16: todas las páginas llegaron y cada elemento recibido es identificable."""
         return (self.expected is not None and self.received == self.expected
                 and self.discarded is not None and self.discarded_ids is not None
-                and len(self.offers) + self.discarded == self.expected)
+                and len(self.offers) + self.discarded + len(self.out_of_catalog)
+                == self.expected)
 
 
 @dataclass
@@ -120,8 +124,15 @@ def _parse_offer(raw: Any, index: int) -> OfferData:
     if image is not None and (not isinstance(image, str) or not image.startswith("https://")
                               or len(image) > 2000):
         raise bad("image_url debe ser una URL https")
+    category = raw.get("category")
+    if category is not None:
+        from app.taxonomy import CATEGORIES
+
+        if category not in CATEGORIES:
+            raise bad(f"category desconocida: {category!r}")
     return OfferData(
-        str(pid), name, price.quantize(Decimal("0.01")), currency, url, in_stock, list(cats), image
+        str(pid), name, price.quantize(Decimal("0.01")), currency, url, in_stock, list(cats), image,
+        category,
     )
 
 
@@ -169,7 +180,17 @@ def parse_export(data: Any) -> Export:
         received=count("received", data.get("received")),
         discarded=None if discarded is None else len(discarded),
         discarded_ids=discarded_ids,
+        out_of_catalog=_out_of_catalog(data.get("out_of_catalog")),
     )
+
+
+def _out_of_catalog(value: Any) -> frozenset[str]:
+    if value is None:
+        return frozenset()
+    if not isinstance(value, list) or not all(
+            isinstance(i, int) and not isinstance(i, bool) for i in value):
+        raise IngestError("out_of_catalog debe ser una lista de ids enteros")
+    return frozenset(str(i) for i in value)
 
 
 def resolve_source(export: Export) -> SourceConfig:
@@ -215,14 +236,14 @@ def _product_for_new_offer(
     norm = normalize(data.name)
     if norm.match_key is None:
         product = Product(name=data.name, brand=norm.brand, model=norm.model,
-                          image_url=data.image_url)
+                          image_url=data.image_url, category=data.category)
         session.add(product)
         return product
     # El predicado WHERE es obligatorio para que PostgreSQL infiera el índice parcial.
     session.execute(
         pg_insert(Product)
         .values(name=data.name, brand=norm.brand, model=norm.model, match_key=norm.match_key,
-                image_url=data.image_url)
+                image_url=data.image_url, category=data.category)
         .on_conflict_do_nothing(
             index_elements=[Product.match_key], index_where=Product.match_key.isnot(None)
         )
@@ -238,7 +259,7 @@ def _product_for_new_offer(
     # La tienda ya tiene una oferta en ese producto: no se une y se bloquea el producto nuevo.
     report.unmatched_same_store += 1
     lone = Product(name=data.name, brand=norm.brand, model=norm.model, match_locked=True,
-                   image_url=data.image_url)
+                   image_url=data.image_url, category=data.category)
     session.add(lone)
     return lone
 
@@ -318,6 +339,9 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
                 # v1.1: un producto sin imagen toma la primera que aparezca en sus ofertas.
                 if data.image_url and offer.product.image_url is None:
                     offer.product.image_url = data.image_url
+                # v1.2 D11: la clase se fija una vez; solo se rellena si falta.
+                if data.category and offer.product.category is None:
+                    offer.product.category = data.category
                 offer.last_seen_at = export.scraped_at
                 if not offer.is_listed:  # D2: reaparece
                     offer.is_listed = True

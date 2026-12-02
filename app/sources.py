@@ -1,4 +1,4 @@
-"""Registro de fuentes (v0.5, D1-D2): una configuración por tienda WooCommerce."""
+"""Registro de fuentes (v0.5, D1-D2; v1.2: varias categorías por fuente)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,7 +10,8 @@ class SourceConfig:
     name: str
     website_url: str
     api_url: str
-    category_id: int
+    # v1.2 D1: ids de categoría WooCommerce; se consultan juntos (`category=a,b,c`).
+    category_ids: tuple[int, ...]
     enabled: bool = True
 
 
@@ -19,7 +20,9 @@ IMPORTMUSIC = SourceConfig(
     name="Import Music",
     website_url="https://importmusic.ec",
     api_url="https://importmusic.ec/wp-json/wc/store/v1/products",
-    category_id=97,  # pedaleras-efectos
+    # guitarras 41/42/44, amplificador-de-guitarra 52, pedaleras-efectos 97,
+    # estuches 280, accesorios-instrumentos-musicales 62, cables 265
+    category_ids=(41, 42, 44, 52, 97, 280, 62, 265),
 )
 
 DITRONICS = SourceConfig(
@@ -27,10 +30,49 @@ DITRONICS = SourceConfig(
     name="Ditronics Ecuador",
     website_url="https://ditronics.ec",
     api_url="https://ditronics.ec/wp-json/wc/store/v1/products",
-    category_id=303,  # pedaleras (Pedales de Efectos)
+    # guitarra-electrica 129, electroacusticas 128, acusticas 130,
+    # amplificadores-de-guitarra 278, pedaleras 303, cables-y-accesorios 656
+    category_ids=(129, 128, 130, 278, 303, 656),
 )
 
-SOURCES: dict[str, SourceConfig] = {s.slug: s for s in (IMPORTMUSIC, DITRONICS)}
+# v1.2 D2/D15: fuentes nuevas; se activan solo con su ficha en docs/sources/.
+ECMUSIKA = SourceConfig(
+    slug="ecmusika-ec",
+    name="EcMusika",
+    website_url="https://www.ecmusika.com.ec",
+    api_url="https://www.ecmusika.com.ec/wp-json/wc/store/v1/products",
+    # guitarras 54/55/56/57, amplificadores-de-instrumentos 78, accesorios-cuerdas 74
+    category_ids=(54, 55, 56, 57, 78, 74),
+    enabled=True,  # docs/sources/ecmusika.md: sin términos publicados
+)
+
+AUDIOPRO = SourceConfig(
+    slug="audiopro-ec",
+    name="AudioPro Music",
+    website_url="https://audiopromusic.com",
+    api_url="https://audiopromusic.com/wp-json/wc/store/v1/products",
+    # guitarras 129/130/131, amplificadores 136/138/139, pedales 143, pedalboards 161,
+    # cables 165, correas 166, estuches 164, otros-accesorios 173
+    category_ids=(129, 130, 131, 136, 138, 139, 143, 161, 165, 166, 164, 173),
+    enabled=False,  # docs/sources/audiopro.md: términos prohíben acceso automatizado
+)
+
+DISTRIMUSIC = SourceConfig(
+    slug="distrimusic-ec",
+    name="Distrimusic",
+    website_url="https://distrimusicstore.com",
+    api_url="https://distrimusicstore.com/wp-json/wc/store/v1/products",
+    # guitarras 208/460/213/495/214/345, amplificadores 1031/572/857, pedal 1129,
+    # pedaleras-multiefectos 1124, procesador 2261, cable-instrumento 387,
+    # correa-de-guitarra 832, estuches de guitarra 843/858
+    category_ids=(208, 460, 213, 495, 214, 345, 1031, 572, 857, 1129, 1124, 2261, 387, 832,
+                  843, 858),
+    enabled=False,  # docs/sources/distrimusic.md: términos prohíben republicar
+)
+
+SOURCES: dict[str, SourceConfig] = {
+    s.slug: s for s in (IMPORTMUSIC, DITRONICS, ECMUSIKA, AUDIOPRO, DISTRIMUSIC)
+}
 DEFAULT_SOURCE = IMPORTMUSIC
 
 

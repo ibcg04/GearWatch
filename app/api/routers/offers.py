@@ -32,7 +32,7 @@ def query_offers(
     product_id: int | None,
     q: str | None,
     store: str | None,
-    category: str | None,
+    source_category: str | None,
     min_price: Decimal | None,
     max_price: Decimal | None,
     in_stock: bool | None,
@@ -50,8 +50,8 @@ def query_offers(
         conds.append(Offer.original_name.ilike(like_pattern(q), escape="\\"))
     if store:
         conds.append(Store.slug == store)
-    if category:
-        conds.append(literal(category) == any_(Offer.source_categories))
+    if source_category:
+        conds.append(literal(source_category) == any_(Offer.source_categories))
     if min_price is not None:
         conds.append(Offer.current_price >= min_price)
     if max_price is not None:
@@ -90,7 +90,7 @@ def list_offers(
     product_id: int | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     store: str | None = None,
-    category: str | None = None,
+    source_category: str | None = None,
     min_price: Price = None,
     max_price: Price = None,
     in_stock: bool | None = None,
@@ -101,7 +101,7 @@ def list_offers(
     session: Session = Depends(get_session),
 ):
     return query_offers(
-        session, product_id=product_id, q=q, store=store, category=category,
+        session, product_id=product_id, q=q, store=store, source_category=source_category,
         min_price=min_price, max_price=max_price, in_stock=in_stock, sort=sort,
         limit=limit, offset=offset, include_unlisted=include_unlisted,
     )
