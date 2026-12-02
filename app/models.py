@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    ARRAY, Boolean, CheckConstraint, DateTime, ForeignKey, Numeric, String,
+    ARRAY, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Numeric, String,
     Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -36,11 +36,23 @@ class Product(Base):
     category: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
     image_url: Mapped[str | None] = mapped_column(Text)
+    # v0.5 (D7, D8b): identidad normalizada, inmutable una vez asignada.
+    match_key: Mapped[str | None] = mapped_column(Text)
+    match_locked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
     offers: Mapped[list["Offer"]] = relationship(back_populates="product")
+
+    __table_args__ = (
+        Index(
+            "uq_products_match_key",
+            "match_key",
+            unique=True,
+            postgresql_where=text("match_key IS NOT NULL"),
+        ),
+    )
 
 
 class Offer(Base):
@@ -67,4 +79,26 @@ class Offer(Base):
     last_checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     product: Mapped[Product] = relationship(back_populates="offers")
+    store: Mapped[Store] = relationship()
+
+
+class SourceRun(Base):
+    """Una ejecución de una fuente (v0.5, D10)."""
+
+    __tablename__ = "source_runs"
+    __table_args__ = (
+        CheckConstraint("status IN ('running', 'ok', 'error')", name="ck_source_runs_status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(Text)
+    error_type: Mapped[str | None] = mapped_column(Text)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    received: Mapped[int | None] = mapped_column()
+    created: Mapped[int | None] = mapped_column()
+    updated: Mapped[int | None] = mapped_column()
+
     store: Mapped[Store] = relationship()

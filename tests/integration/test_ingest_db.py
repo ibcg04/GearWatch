@@ -22,6 +22,7 @@ def product(i: int, price: str = "10.00") -> dict:
 
 def export(ts: datetime, n: int = N, **prices: str):
     return parse_export({
+        "store": "importmusic-ec",
         "scraped_at": ts.isoformat(),
         "products": [product(i, prices.get(str(i), "10.00")) for i in range(1, n + 1)],
     })
@@ -94,6 +95,7 @@ def test_new_product_in_newer_export(db):
 def test_invalid_product_rolls_back_everything(db):
     with pytest.raises(IngestError):
         ingest(db, parse_export({
+            "store": "importmusic-ec",
             "scraped_at": T0.isoformat(),
             "products": [product(1), product(2, "1.234")],
         }))

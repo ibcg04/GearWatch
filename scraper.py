@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import html
 import logging
 import random
@@ -20,10 +21,10 @@ from urllib.parse import urlsplit
 
 import requests
 
+from app.sources import DEFAULT_SOURCE, SOURCES, SourceConfig, get_source
+
 logger = logging.getLogger("gearwatch")
 
-STORE_API_URL = "https://importmusic.ec/wp-json/wc/store/v1/products"
-CATEGORY_ID = 97  # pedaleras-efectos
 PER_PAGE = 100
 MAX_PAGES = 20  # tope de seguridad por si la cabecera llega mal
 PAGE_DELAY_SECONDS = 1.0  # pausa entre páginas para no cargar la tienda
@@ -307,6 +308,7 @@ def export_json(
     expected_total: int | None,
     output_dir: Path = DATA_DIR,
     now: datetime | None = None,
+    source: SourceConfig = DEFAULT_SOURCE,
 ) -> Path:
     """Escribe data/products_<timestamp>.json de forma atómica y devuelve la ruta.
 
@@ -319,8 +321,9 @@ def export_json(
     path = output_dir / f"products_{scraped_at:%Y%m%d_%H%M%S%f}.json"
 
     payload = {
-        "source": STORE_API_URL,
-        "category": CATEGORY_ID,
+        "store": source.slug,
+        "source": source.api_url,
+        "category": source.category_id,
         "scraped_at": scraped_at.isoformat(),
         "expected_total": expected_total,
         "received": received,
@@ -341,15 +344,37 @@ def export_json(
     return path
 
 
-def main() -> int:
+def fetch_catalog(
+    source: SourceConfig,
+) -> tuple[list[Product], list[Discarded], int, int | None]:
+    """Descarga y valida el catálogo de una fuente.
+
+    Devuelve (productos, descartados, recibidos, total declarado). Lanza FetchError,
+    IncompleteCatalog o InvalidProduct si la respuesta no es utilizable.
+    """
+    params = {"category": source.category_id, "per_page": PER_PAGE}
+    data, expected_total = fetch_all_pages(source.api_url, params)
+    products, discarded = parse_products(data)
+    logger.info("%s: %d productos válidos de %d recibidos", source.slug, len(products), len(data))
+    if expected_total is not None and expected_total != len(data):
+        logger.warning("La API declaró %d productos y llegaron %d", expected_total, len(data))
+    return products, discarded, len(data), expected_total
+
+
+def main(argv: list[str] | None = None) -> int:
     # En Windows la consola puede usar cp1252; forzamos UTF-8 para los acentos.
     sys.stderr.reconfigure(encoding="utf-8")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    params = {"category": CATEGORY_ID, "per_page": PER_PAGE}
+    parser = argparse.ArgumentParser(description="Exporta el catálogo de una fuente a JSON.")
+    parser.add_argument("--source", default=DEFAULT_SOURCE.slug, choices=sorted(SOURCES))
+    args = parser.parse_args(argv)
+    source = get_source(args.source)
+    if not source.enabled:
+        logger.error("La fuente %s está desactivada", source.slug)
+        return 1
 
     try:
-        data, expected_total = fetch_all_pages(STORE_API_URL, params)
-        products, discarded = parse_products(data)
+        products, discarded, received, expected_total = fetch_catalog(source)
     except FetchError as exc:
         logger.error("%s", exc)
         return 1
@@ -360,15 +385,12 @@ def main() -> int:
         logger.error("Respuesta con forma inesperada: %s", exc)
         return 1
 
-    logger.info("%d productos válidos de %d recibidos", len(products), len(data))
-    if expected_total is not None and expected_total != len(data):
-        logger.warning("La API declaró %d productos y llegaron %d", expected_total, len(data))
     if not products:
         logger.error("Ningún producto válido")
         return 1
 
     try:
-        path = export_json(products, discarded, len(data), expected_total)
+        path = export_json(products, discarded, received, expected_total, source=source)
     except OSError as exc:
         logger.error("No se pudo escribir el JSON: %s", exc)
         return 1

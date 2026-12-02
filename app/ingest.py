@@ -22,12 +22,11 @@ from sqlalchemy.orm import Session
 
 from app.config import ConfigError
 from app.models import Offer, Product, Store
+from app.normalize import normalize
+from app.sources import SourceConfig, UnknownSource, get_source, source_for_url
 
 logger = logging.getLogger("gearwatch.ingest")
 
-STORE_SLUG = "importmusic-ec"
-STORE_NAME = "Import Music"
-STORE_URL = "https://importmusic.ec"
 ADVISORY_LOCK_KEY = 0x6765617277617463  # "gearwatc"
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _MAX_PRICE = Decimal(10) ** 10
@@ -52,6 +51,8 @@ class OfferData:
 class Export:
     scraped_at: datetime
     offers: list[OfferData]
+    store: str | None = None  # slug de la tienda (exports de v0.5 en adelante)
+    source: str | None = None  # URL de la API (todos los exports)
 
 
 @dataclass
@@ -61,6 +62,7 @@ class IngestReport:
     refreshed: int = 0
     unchanged: int = 0
     stale: int = 0
+    unmatched_same_store: int = 0  # D8: oferta que no se unió porque su tienda ya estaba en el producto
 
 
 def _parse_offer(raw: Any, index: int) -> OfferData:
@@ -118,7 +120,28 @@ def parse_export(data: Any) -> Export:
     ids = [o.external_id for o in offers]
     if len(set(ids)) != len(ids):
         raise IngestError("hay ids de producto duplicados")
-    return Export(scraped_at, offers)
+    store, source = data.get("store"), data.get("source")
+    for field, value in (("store", store), ("source", source)):
+        if value is not None and not isinstance(value, str):
+            raise IngestError(f"{field} debe ser un texto")
+    return Export(scraped_at, offers, store, source)
+
+
+def resolve_source(export: Export) -> SourceConfig:
+    """D3: determina la tienda de un export y comprueba que sea consistente."""
+    try:
+        if export.store is not None:
+            config = get_source(export.store)
+            if export.source is not None and export.source != config.api_url:
+                raise IngestError(
+                    f"el export dice store={export.store!r} pero su source no coincide con esa tienda"
+                )
+            return config
+        if export.source is not None:
+            return source_for_url(export.source)
+    except UnknownSource as exc:
+        raise IngestError(str(exc)) from None
+    raise IngestError("el export no indica la tienda (faltan store y source)")
 
 
 def load_export(path: Path) -> Export:
@@ -131,13 +154,45 @@ def load_export(path: Path) -> Export:
     return parse_export(data)
 
 
-def _get_or_create_store(session: Session) -> Store:
+def _get_or_create_store(session: Session, source: SourceConfig) -> Store:
     session.execute(
         pg_insert(Store)
-        .values(slug=STORE_SLUG, name=STORE_NAME, website_url=STORE_URL)
+        .values(slug=source.slug, name=source.name, website_url=source.website_url)
         .on_conflict_do_nothing(index_elements=["slug"])
     )
-    return session.execute(select(Store).where(Store.slug == STORE_SLUG)).scalar_one()
+    return session.execute(select(Store).where(Store.slug == source.slug)).scalar_one()
+
+
+def _product_for_new_offer(
+    session: Session, store: Store, data: OfferData, report: IngestReport
+) -> Product:
+    """D8: producto de una oferta nueva. Une por match_key solo si la tienda no está ya en él."""
+    norm = normalize(data.name)
+    if norm.match_key is None:
+        product = Product(name=data.name, brand=norm.brand, model=norm.model)
+        session.add(product)
+        return product
+    # El predicado WHERE es obligatorio para que PostgreSQL infiera el índice parcial.
+    session.execute(
+        pg_insert(Product)
+        .values(name=data.name, brand=norm.brand, model=norm.model, match_key=norm.match_key)
+        .on_conflict_do_nothing(
+            index_elements=[Product.match_key], index_where=Product.match_key.isnot(None)
+        )
+    )
+    product = session.execute(
+        select(Product).where(Product.match_key == norm.match_key)
+    ).scalar_one()
+    same_store = session.execute(
+        select(Offer.id).where(Offer.product_id == product.id, Offer.store_id == store.id).limit(1)
+    ).first()
+    if same_store is None:
+        return product
+    # La tienda ya tiene una oferta en ese producto: no se une y se bloquea el producto nuevo.
+    report.unmatched_same_store += 1
+    lone = Product(name=data.name, brand=norm.brand, model=norm.model, match_locked=True)
+    session.add(lone)
+    return lone
 
 
 # (atributo de Offer, atributo de OfferData)
@@ -151,12 +206,13 @@ _FIELDS = (
 )
 
 
-def ingest(engine: Engine, export: Export) -> IngestReport:
+def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -> IngestReport:
+    source = source or resolve_source(export)
     report = IngestReport()
     with Session(engine) as session, session.begin():
         # D9: el lock debe ser la primera sentencia de la transacción.
         session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": ADVISORY_LOCK_KEY})
-        store = _get_or_create_store(session)
+        store = _get_or_create_store(session, source)
         ids = [o.external_id for o in export.offers]
         existing = {
             o.external_id: o
@@ -169,7 +225,7 @@ def ingest(engine: Engine, export: Export) -> IngestReport:
             if offer is None:
                 session.add(
                     Offer(
-                        product=Product(name=data.name),
+                        product=_product_for_new_offer(session, store, data, report),
                         store=store,
                         external_id=data.external_id,
                         original_name=data.name,
@@ -218,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
             report = ingest(engine, export)
         finally:
             engine.dispose()
-    except (IngestError, ConfigError) as exc:
+    except (IngestError, ConfigError, UnknownSource) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     except SQLAlchemyError as exc:
@@ -227,7 +283,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(
         f"created={report.created} updated={report.updated} refreshed={report.refreshed} "
-        f"unchanged={report.unchanged} stale={report.stale}"
+        f"unchanged={report.unchanged} stale={report.stale} "
+        f"unmatched_same_store={report.unmatched_same_store}"
     )
     return 0
 
