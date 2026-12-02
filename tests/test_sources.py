@@ -25,7 +25,7 @@ def page():
 def test_registry_has_both_stores_with_distinct_ids():
     assert set(SOURCES) == {"importmusic-ec", "ditronics-ec"}
     assert get_source("ditronics-ec") is DITRONICS
-    assert DITRONICS.category_id == 303 and IMPORTMUSIC.category_id == 97
+    assert 303 in DITRONICS.category_ids and 97 in IMPORTMUSIC.category_ids
     assert len({s.api_url for s in SOURCES.values()}) == 2
     assert all(s.enabled for s in SOURCES.values())
 
@@ -61,7 +61,7 @@ def test_fetch_catalog_uses_the_source_url_and_category(http, sleeps):
     fake = http(page())
     products, discarded, received, expected = scraper.fetch_catalog(DITRONICS)
     assert fake.calls[0]["url"] == DITRONICS.api_url
-    assert fake.calls[0]["params"]["category"] == 303
+    assert fake.calls[0]["params"]["category"] == ",".join(map(str, DITRONICS.category_ids))
     assert (len(products), len(discarded), received, expected) == (4, 1, 5, 5)
 
 
@@ -70,7 +70,7 @@ def test_export_records_store_and_source(tmp_path):
     path = scraper.export_json(products, discarded, 5, 5, tmp_path, source=DITRONICS)
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["store"] == "ditronics-ec"
-    assert payload["source"] == DITRONICS.api_url and payload["category"] == 303
+    assert payload["source"] == DITRONICS.api_url and payload["categories"] == list(DITRONICS.category_ids)
 
 
 def test_default_export_is_still_import_music(tmp_path):

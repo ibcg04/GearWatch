@@ -337,7 +337,7 @@ def export_json(
     payload = {
         "store": source.slug,
         "source": source.api_url,
-        "category": source.category_id,
+        "categories": list(source.category_ids),
         "scraped_at": scraped_at.isoformat(),
         "expected_total": expected_total,
         "received": received,
@@ -366,7 +366,7 @@ def fetch_catalog(
     Devuelve (productos, descartados, recibidos, total declarado). Lanza FetchError,
     IncompleteCatalog o InvalidProduct si la respuesta no es utilizable.
     """
-    params = {"category": source.category_id, "per_page": PER_PAGE}
+    params = {"category": ",".join(map(str, source.category_ids)), "per_page": PER_PAGE}
     data, expected_total = fetch_all_pages(source.api_url, params)
     products, discarded = parse_products(data)
     logger.info("%s: %d productos válidos de %d recibidos", source.slug, len(products), len(data))

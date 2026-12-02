@@ -1,4 +1,4 @@
-"""Registro de fuentes (v0.5, D1-D2): una configuración por tienda WooCommerce."""
+"""Registro de fuentes (v0.5, D1-D2; v1.2: varias categorías por fuente)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,7 +10,8 @@ class SourceConfig:
     name: str
     website_url: str
     api_url: str
-    category_id: int
+    # v1.2 D1: ids de categoría WooCommerce; se consultan juntos (`category=a,b,c`).
+    category_ids: tuple[int, ...]
     enabled: bool = True
 
 
@@ -19,7 +20,9 @@ IMPORTMUSIC = SourceConfig(
     name="Import Music",
     website_url="https://importmusic.ec",
     api_url="https://importmusic.ec/wp-json/wc/store/v1/products",
-    category_id=97,  # pedaleras-efectos
+    # guitarras 41/42/44, amplificador-de-guitarra 52, pedaleras-efectos 97,
+    # estuches 280, accesorios-instrumentos-musicales 62, cables 265
+    category_ids=(41, 42, 44, 52, 97, 280, 62, 265),
 )
 
 DITRONICS = SourceConfig(
@@ -27,7 +30,9 @@ DITRONICS = SourceConfig(
     name="Ditronics Ecuador",
     website_url="https://ditronics.ec",
     api_url="https://ditronics.ec/wp-json/wc/store/v1/products",
-    category_id=303,  # pedaleras (Pedales de Efectos)
+    # guitarra-electrica 129, electroacusticas 128, acusticas 130,
+    # amplificadores-de-guitarra 278, pedaleras 303, cables-y-accesorios 656
+    category_ids=(129, 128, 130, 278, 303, 656),
 )
 
 SOURCES: dict[str, SourceConfig] = {s.slug: s for s in (IMPORTMUSIC, DITRONICS)}
