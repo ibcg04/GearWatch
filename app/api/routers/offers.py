@@ -39,10 +39,11 @@ def query_offers(
     sort: str | None,
     limit: int,
     offset: int,
+    include_unlisted: bool = False,
 ) -> Page[OfferOut]:
     if min_price is not None and max_price is not None and max_price < min_price:
         raise HTTPException(status_code=422, detail="max_price debe ser >= min_price")
-    conds = []
+    conds = [] if include_unlisted else [Offer.is_listed.is_(True)]  # v1.0 D3
     if product_id is not None:
         conds.append(Offer.product_id == product_id)
     if q:
@@ -96,10 +97,11 @@ def list_offers(
     sort: OfferSort | None = None,
     limit: Limit = 20,
     offset: OffsetQ = 0,
+    include_unlisted: bool = False,
     session: Session = Depends(get_session),
 ):
     return query_offers(
         session, product_id=product_id, q=q, store=store, category=category,
         min_price=min_price, max_price=max_price, in_stock=in_stock, sort=sort,
-        limit=limit, offset=offset,
+        limit=limit, offset=offset, include_unlisted=include_unlisted,
     )

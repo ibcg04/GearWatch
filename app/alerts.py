@@ -97,7 +97,7 @@ def mailer_from_env() -> Mailer:
 def _best_in_stock(session: Session, product_id: int, currency: str) -> Offer | None:
     return session.execute(
         select(Offer).where(Offer.product_id == product_id, Offer.currency == currency,
-                            Offer.in_stock.is_(True))
+                            Offer.in_stock.is_(True), Offer.is_listed.is_(True))
         .order_by(Offer.current_price.asc(), Offer.id.asc()).limit(1)
     ).scalar_one_or_none()
 

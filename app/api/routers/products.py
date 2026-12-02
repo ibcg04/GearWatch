@@ -84,6 +84,7 @@ def list_products(
         conds.append(
             exists().where(
                 Offer.product_id == Product.id,
+                Offer.is_listed.is_(True),
                 Offer.store_id == offer_store.id,
                 offer_store.slug == store,
             )
@@ -92,6 +93,7 @@ def list_products(
         conds.append(
             exists().where(
                 Offer.product_id == Product.id,
+                Offer.is_listed.is_(True),
                 literal(category) == any_(Offer.source_categories),
             )
         )
@@ -144,6 +146,7 @@ def get_product_offers(
     sort: OfferSort | None = None,
     limit: Limit = 20,
     offset: OffsetQ = 0,
+    include_unlisted: bool = False,
     session: Session = Depends(get_session),
 ):
     if session.execute(select(Product.id).where(Product.id == product_id)).first() is None:
@@ -151,6 +154,7 @@ def get_product_offers(
     return query_offers(
         session, product_id=product_id, q=None, store=None, category=None, min_price=None,
         max_price=None, in_stock=None, sort=sort, limit=limit, offset=offset,
+        include_unlisted=include_unlisted,
     )
 
 
@@ -172,8 +176,11 @@ def compare_product(product_id: int, session: Session = Depends(get_session)):
         .scalars()
         .all()
     )
+    unlisted = [OfferOut.model_validate(o) for o in offers if not o.is_listed]
+    offers = [o for o in offers if o.is_listed]  # v1.0 D13
     if not offers:
-        return ComparisonOut(product=product, currency=None, offers=[], other_currency_offers=[])
+        return ComparisonOut(product=product, currency=None, offers=[], other_currency_offers=[],
+                             unlisted_offers=unlisted)
     base = offers[0].currency  # fase 1: moneda de la oferta de menor id
     same = sorted(
         (o for o in offers if o.currency == base),
@@ -198,4 +205,5 @@ def compare_product(product_id: int, session: Session = Depends(get_session)):
             is_best=index == 0,
         ))
     other = [OfferOut.model_validate(o) for o in offers if o.currency != base]
-    return ComparisonOut(product=product, currency=base, offers=items, other_currency_offers=other)
+    return ComparisonOut(product=product, currency=base, offers=items, other_currency_offers=other,
+                         unlisted_offers=unlisted)
