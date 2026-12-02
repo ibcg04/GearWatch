@@ -1,6 +1,6 @@
-# Arquitectura de GearWatch
+# Arquitectura de RiffScout
 
-GearWatch compara precios de equipo musical entre tiendas ecuatorianas, guarda su historial y avisa por correo cuando un producto seguido alcanza el precio objetivo.
+RiffScout (antes GearWatch) compara precios de equipo musical entre tiendas ecuatorianas, guarda su historial y avisa por correo cuando un producto seguido alcanza el precio objetivo.
 
 ## Componentes
 

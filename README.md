@@ -1,4 +1,6 @@
-# GearWatch
+# RiffScout
+
+**Explorador de instrumentos y ofertas.** (El proyecto se llamaba GearWatch; el repositorio y los nombres internos del código lo conservan.)
 
 Comparador de precios de equipo musical en tiendas ecuatorianas: catálogo unificado, historial de precios y alertas por correo.
 

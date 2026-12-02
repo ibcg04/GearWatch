@@ -149,11 +149,11 @@ def _compose_verify(session: Session, n: Notification) -> Mail:
     base = (get_setting("PUBLIC_BASE_URL") or "http://127.0.0.1:8080").rstrip("/")
     token = (n.payload or {}).get("token", "")
     body = (
-        "Confirma tu correo para recibir alertas de precio de GearWatch:\n\n"
+        "Confirma tu correo para recibir alertas de precio de RiffScout:\n\n"
         f"{base}/verify?token={token}\n\n"
         "El enlace caduca en 48 horas. Si no creaste una cuenta, ignora este mensaje."
     )
-    return Mail(to=email, subject="Confirma tu correo en GearWatch", body=body)
+    return Mail(to=email, subject="Confirma tu correo en RiffScout", body=body)
 
 
 def _compose_alert(session: Session, n: Notification) -> Mail:
@@ -168,7 +168,7 @@ def _compose_alert(session: Session, n: Notification) -> Mail:
     body = (
         f"{product} está a {n.price} {n.currency} en {store}.\n"
         f"Tu precio objetivo: {target} {n.currency}.\n\n{url}\n\n"
-        "Recibes este aviso porque sigues este producto en GearWatch."
+        "Recibes este aviso porque sigues este producto en RiffScout."
     )
     return Mail(to=email, subject=f"Bajó de precio: {product}", body=body)
 

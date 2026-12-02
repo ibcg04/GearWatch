@@ -209,3 +209,24 @@ describe("category chips", () => {
     expect(location).toBe("/?q=ds&category=pedales");
   });
 });
+
+describe("logo", () => {
+  it("shows the brand logo linking home with an accessible name", async () => {
+    stubApi({ "/products": page([]), "/facets": FACETS });
+    renderAt("/deals");
+    const home = screen.getByRole("link", { name: "RiffScout, inicio" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.querySelector("svg")).toBeTruthy();
+  });
+});
+
+describe("account corner", () => {
+  it("puts the login apart from the main navigation", async () => {
+    stubApi({ "/products": page([]), "/facets": FACETS });
+    renderAt("/deals");
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    const account = screen.getByRole("group", { name: "Cuenta" });
+    expect(within(nav).queryByText("Entrar")).toBeNull();
+    expect(within(account).getByText("Entrar").getAttribute("href")).toBe("/login");
+  });
+});

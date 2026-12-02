@@ -1,4 +1,4 @@
-"""API REST de GearWatch (v0.4+; observabilidad v0.9)."""
+"""API REST de RiffScout (antes GearWatch; v0.4+, observabilidad v0.9)."""
 import logging
 from contextlib import asynccontextmanager
 
@@ -28,7 +28,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="GearWatch API",
+    title="RiffScout API",
     version="1.0.0",
     description="Productos, tiendas, ofertas, historial y alertas de equipo musical.",
     lifespan=lifespan,

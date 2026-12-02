@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { account, session } from "./api";
+import Logo from "./components/Logo";
 import Catalog from "./pages/Catalog";
 import Deals from "./pages/Deals";
 import Login from "./pages/Login";
@@ -20,25 +21,32 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <NavLink to="/" className="brand">
-          GearWatch
+        <NavLink to="/" className="brand" aria-label="RiffScout, inicio">
+          <Logo />
         </NavLink>
         <nav aria-label="Principal">
           <NavLink to="/" end>
             Catálogo
           </NavLink>
           <NavLink to="/deals">Descuentos</NavLink>
+        </nav>
+        {/* v1.4: la cuenta va aparte, en la esquina superior derecha. */}
+        <div className="account" aria-label="Cuenta" role="group">
           {loggedIn ? (
             <>
-              <NavLink to="/watches">Mis favoritos</NavLink>
-              <button className="link" onClick={logout}>
+              <NavLink to="/watches" className="account-link">
+                Mis favoritos
+              </NavLink>
+              <button className="account-btn ghost-light" onClick={logout}>
                 Salir
               </button>
             </>
           ) : (
-            <NavLink to="/login">Entrar</NavLink>
+            <NavLink to="/login" className="account-btn">
+              Entrar
+            </NavLink>
           )}
-        </nav>
+        </div>
       </header>
       <main>
         {loggedIn && <VerifyBanner />}
