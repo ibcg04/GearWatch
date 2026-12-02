@@ -64,12 +64,13 @@ def test_openapi_documents_the_contract():
         "/health", "/stores", "/products", "/products/{product_id}",
         "/products/{product_id}/offers", "/products/{product_id}/comparison", "/offers",
         "/offers/{offer_id}/history", "/products/{product_id}/price-stats", "/price-changes",
+        "/facets", "/deals", "/products/{product_id}/history",
     }
     assert all(list(item) == ["get"] for item in paths.values())
 
     params = {p["name"]: p["schema"] for p in paths["/products"]["get"]["parameters"]}
     assert set(params) == {"q", "store", "category", "min_price", "max_price", "in_stock",
-                           "min_offers", "sort", "limit", "offset"}
+                           "min_offers", "brand", "sort", "limit", "offset"}
     limit = params["limit"]
     assert (limit["minimum"], limit["maximum"], limit["default"]) == (1, 100, 20)
     assert params["offset"]["maximum"] == 10_000

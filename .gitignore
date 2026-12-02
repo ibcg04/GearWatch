@@ -220,3 +220,7 @@ __marimo__/
 # GearWatch
 data/
 .tmp/
+
+# Frontend (v0.7)
+frontend/node_modules/
+frontend/dist/

@@ -3,12 +3,13 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_session
 from app.api.routers.offers import Limit, OffsetQ
 from app.api.schemas import (
-    ErrorOut, HistoryPoint, Page, PriceChange, PriceStats, ProductPriceStats,
+    ErrorOut, HistoryPoint, OfferSeries, Page, PriceChange, PriceStats, ProductHistoryOut,
+    ProductPriceStats, StoreRef,
 )
 from app.models import Offer, PriceHistory, Product, Store
 
@@ -118,3 +119,34 @@ def price_changes(
         for r in rows
     ]
     return Page[PriceChange](items=items, total=total, limit=limit, offset=offset)
+
+
+MAX_POINTS_PER_OFFER = 1000
+
+
+@router.get("/products/{product_id}/history", response_model=ProductHistoryOut, responses=_ERRORS)
+def product_history(product_id: int, session: Session = Depends(get_session)):
+    """v0.7 D13: series por oferta en la moneda base de /comparison (la de menor id)."""
+    if session.execute(select(Product.id).where(Product.id == product_id)).first() is None:
+        raise HTTPException(status_code=404, detail="producto no encontrado")
+    offers = session.execute(
+        select(Offer).where(Offer.product_id == product_id)
+        .options(joinedload(Offer.store)).order_by(Offer.id)
+    ).scalars().all()
+    if not offers:
+        return ProductHistoryOut(product_id=product_id, currency=None, series=[])
+    base = offers[0].currency
+    series = []
+    for o in (o for o in offers if o.currency == base):
+        recent = session.execute(
+            select(PriceHistory)
+            .where(PriceHistory.offer_id == o.id, PriceHistory.currency == base)
+            .order_by(PriceHistory.observed_at.desc(), PriceHistory.id.desc())
+            .limit(MAX_POINTS_PER_OFFER)
+        ).scalars().all()
+        series.append(OfferSeries(
+            offer_id=o.id, store=StoreRef.model_validate(o.store),
+            points=[HistoryPoint(observed_at=h.observed_at, price=h.price, currency=h.currency,
+                                 in_stock=h.in_stock) for h in reversed(recent)],
+        ))
+    return ProductHistoryOut(product_id=product_id, currency=base, series=series)

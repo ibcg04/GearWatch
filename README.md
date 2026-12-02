@@ -89,3 +89,22 @@ python -m app.run --every 360               # repite cada 6 h (mínimo 60 min) h
 ### Verificación real (2026-12-02)
 
 La migración rellenó 57 puntos (uno por oferta). La primera corrida detectó un cambio de disponibilidad en Ditronics (58 puntos); la segunda, sin cambios, no añadió ninguno. Evidencia en `docs/evidence/v0.6-history.json`.
+
+## Frontend (v0.7)
+
+```bash
+uvicorn app.api.main:app --port 8000   # API
+cd frontend && npm install && npm run dev   # http://localhost:5173
+```
+
+React + TypeScript + Vite en `frontend/`. El navegador llama a `/api/*` y Vite lo reenvía a la API (`VITE_API_TARGET` cambia el destino), así que el backend no abre CORS.
+
+- **Catálogo** (`/`): buscador, filtros por marca, categoría, precio y stock, orden y paginación; todo queda en la URL.
+- **Detalle** (`/products/:id`): comparador de tiendas, gráfico escalonado del historial (SVG propio) y mínimo/máximo histórico.
+- **Descuentos** (`/deals`): ofertas en stock por debajo de su máximo registrado.
+- **API nueva**: `brand` en `/products`, `GET /facets`, `GET /deals`, `GET /products/{id}/history`.
+- Pruebas: `npm test` (Vitest + Testing Library), `npm run build` (incluye `tsc`).
+
+### Verificación real (2026-12-02)
+
+Con la API y Vite levantados, `/api/facets` devuelve 8 marcas reales (Boss 17, Nux 10, Zoom 5…), `brand=boss` filtra y `/products/1/history` devuelve su serie. `/deals` está vacío: aún no hay bajadas de precio registradas.
