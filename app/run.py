@@ -234,7 +234,9 @@ def loop(
 
 
 def main(argv: list[str] | None = None) -> int:
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    from app.logging_setup import setup_cli_logging
+
+    setup_cli_logging()
     parser = argparse.ArgumentParser(description="Ejecuta las fuentes configuradas.")
     parser.add_argument("--source", action="append", choices=sorted(SOURCES),
                         help="fuente a ejecutar (repetible); por defecto, todas")

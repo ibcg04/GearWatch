@@ -205,7 +205,9 @@ def run_alerts(engine: Engine, mailer: Mailer | None = None) -> tuple[EvalReport
 
 
 def main() -> int:
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    from app.logging_setup import setup_cli_logging
+
+    setup_cli_logging()
     from app.config import ConfigError
     from app.db import make_engine
 

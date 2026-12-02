@@ -76,3 +76,12 @@ def init_sentry(dsn: str | None) -> bool:
 
     sentry_sdk.init(dsn=dsn, send_default_pii=False, before_send=before_send)
     return True
+
+
+def setup_cli_logging() -> None:
+    """Logging de los comandos (`app.run`, `app.alerts`) según LOG_FORMAT/LOG_LEVEL."""
+    from app.config import get_setting
+
+    configure_logging(get_setting("LOG_FORMAT", "text") or "text",
+                      get_setting("LOG_LEVEL", "INFO") or "INFO")
+    init_sentry(get_setting("SENTRY_DSN"))
