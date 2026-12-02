@@ -40,6 +40,7 @@ class Product(Base):
     image_url: Mapped[str | None] = mapped_column(Text)
     # v0.5 (D7, D8b): identidad normalizada, inmutable una vez asignada.
     match_key: Mapped[str | None] = mapped_column(Text)
+    subcategory: Mapped[str | None] = mapped_column(Text)  # v1.5: solo para accesorios
     match_locked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

@@ -1,7 +1,7 @@
 """Clasificador de la taxonomía propia (v1.2, D3, D10, D12). Nombres reales de las tiendas."""
 import pytest
 
-from app.taxonomy import CATEGORIES, classify, tokens
+from app.taxonomy import CATEGORIES, SUBCATEGORIES, classify, classify_full, tokens
 
 
 @pytest.mark.parametrize("name,cats,expected", [
@@ -31,8 +31,8 @@ from app.taxonomy import CATEGORIES, classify, tokens
     ("Nux MG-50LI WH | Pedal Multiefectos para Guitarra", ["pedaleras"], "pedaleras"),
     ("Boss ME-80 | Pedal multiefecto", [], "pedaleras"),
     # cables y accesorios (correas y forros incluidos)
-    ("Cable para instrumento 3m Fender", [], "cables"),
-    ("Evidence Audio – SIS PLUG – Conector para Pedales", [], "cables"),
+    ("Cable para instrumento 3m Fender", [], "accesorios"),
+    ("Evidence Audio – SIS PLUG – Conector para Pedales", [], "accesorios"),
     ("Correa para guitarra Levy's M8", [], "accesorios"),
     # v1.3: accesorios (correas, soportes de guitarra, afinadores, capos)
     ("HERCULES GS526B PLUS PEDESTAL DE GUITARRA", ["guitarras"], "accesorios"),
@@ -53,16 +53,13 @@ def test_classify_real_names(name, cats, expected):
 
 
 @pytest.mark.parametrize("name", [
-    "ROTOSOUND PN10 PURE NICKEL 10 GAUGE SET CUERDAS",
     "HERCULES KS210B PEDESTAL DE TECLADO DOBLE",
     "HERCULES BS408B PLUS ATRIL DE PARTITURAS",
-    "Sistema Wireless para guitarra 2.4GH Nux B-2 Plus",
-    "Exhibidor de pedal de guit NUX NPB-M Bumblebee",
     "Pedal de voz. BOSS VE-22 Efectos voz",
-    "PS901 On Stage | Banco de Energía para Pedalera",
     "Pedal de sostenido Yamaha FC5",
     "Cable de poder IEC 1.8m",
-    "Púas Dunlop Tortex 0.73",
+    "Micrófono Shure SM58",
+    "Baquetas Vic Firth 5A",
     "Stand para micrófono",
 ])
 def test_out_of_catalog(name):
@@ -71,12 +68,58 @@ def test_out_of_catalog(name):
 
 @pytest.mark.parametrize("name", ["Lámpara LED para partituras", "Showcase vitrina", "Campera"])
 def test_tokens_never_match_substrings(name):
-    # «amp» no casa «lámpara», «case» no casa «showcase», «amp» no casa «campera».
-    assert classify(name) is None
+    # «amp» no casa «lámpara», «case» no casa «showcase», «amp» no casa «campera»:
+    # sin reglas que casen, cae en accesorios/otros (o fuera, si es una lámpara).
+    assert classify_full(name) in (("accesorios", "otros"), (None, None))
 
 
 def test_slug_fallback_and_vocabulary():
     assert classify("SCHECTER Hellraiser Hybrid PT-7", ["guitarras-electricas"]) == "guitarras"
-    assert classify("Producto sin pistas", ["otra"]) is None
+    assert classify_full("Producto sin pistas", ["otra"]) == ("accesorios", "otros")
     assert tokens("Guitarra Eléctrica ÁÉÍ") == ["guitarra", "electrica", "aei"]
-    assert len(CATEGORIES) == 6
+    assert len(CATEGORIES) == 5
+
+
+# --- v1.5: accesorios como «todo lo demás», con subcategoría -------------------------
+
+@pytest.mark.parametrize("name,cats,sub", [
+    ("Kit de limpieza Dunlop System 65", [], "limpieza"),
+    ("HOTONE – JOGG – USB Guitar Audio Interface", [], "interfaces"),
+    ("Interfaz de guitarra iRig HD 2", [], "interfaces"),
+    ("Pedal Ecualizador Boss GE-7", [], "ecualizadores"),
+    ("BOSS TU-3 Pedal Afinador", [], "afinadores"),
+    ("Capo Kyser KG6B", [], "capos"),
+    ("ROTOSOUND PN10 PURE NICKEL 10 GAUGE SET CUERDAS", [], "cuerdas"),
+    ("Púas Dunlop Tortex 0.73", [], "puas"),
+    ("Micrófono para guitarra Seymour Duncan SH-4", [], "repuestos"),
+    ("Sistema Wireless para guitarra 2.4GH Nux B-2 Plus", [], "inalambricos"),
+    ("PS901 On Stage | Banco de Energía para Pedalera", [], "energia"),
+    ("Cable para instrumento 3m Fender", [], "cables"),
+    ("Correa Levy's M8", [], "correas"),
+    ("Funda Gator para guitarra", [], "forros"),
+    ("HERCULES GS526B PEDESTAL DE GUITARRA", [], "soportes"),
+    ("Exhibidor de pedal de guit NUX NPB-M Bumblebee", [], "otros"),
+    ("Producto sin pistas", ["accesorios-de-guitarra-271"], "otros"),
+    ("Producto sin pistas", ["accesorios-de-guitarra-271", "capos-903"], "capos"),
+])
+def test_accessory_subcategories(name, cats, sub):
+    assert classify_full(name, cats) == ("accesorios", sub)
+    assert sub in SUBCATEGORIES
+
+
+def test_main_categories_have_no_subcategory():
+    assert classify_full("BOSS DS-1 Pedal de distorsión") == ("pedales", None)
+    assert classify_full("Pedalera Mooer GE150") == ("pedaleras", None)
+    assert classify_full("Guitarra Fender Stratocaster") == ("guitarras", None)
+
+
+@pytest.mark.parametrize("name,cats,expected", [
+    ("DUNLOP 483P01MD WHITE CLASCS-12/PLYPK", ["accesorios-de-guitarra-271", "vitelas-946"], ("accesorios", "puas")),
+    ("DUNLOP M294 MXR SUGAR DRIVE – EA", ["accesorios-de-guitarra-271", "efectos-de-sonido-2050"], ("pedales", None)),
+    ("ERNIE BALL P09604 PEGWINDER PLUS", ["winders-947"], ("accesorios", "repuestos")),
+    ("Módulo de Efectos ZOOM GM-200", [], ("pedales", None)),
+    ("ZILDJIAN P1201 6″ PAD PRACTICA", ["accesorios-instrumentos-musicales"], (None, None)),
+    ("Vic Firth 5A", ["baquetas", "accesorios-instrumentos-musicales"], (None, None)),
+])
+def test_store_slug_hints_v15(name, cats, expected):
+    assert classify_full(name, cats) == expected

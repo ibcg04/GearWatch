@@ -73,6 +73,7 @@ class ProductOut(BaseModel):
     brand: str | None
     model: str | None
     category: str | None
+    subcategory: str | None = None
     description: str | None
     image_url: str | None
     created_at: datetime
@@ -161,6 +162,7 @@ class Facet(BaseModel):
 class FacetsOut(BaseModel):
     brands: list[Facet]
     categories: list[Facet]
+    subcategories: list[Facet] = []  # v1.5: de accesorios
 
 
 class Deal(BaseModel):

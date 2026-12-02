@@ -100,6 +100,7 @@ export interface Facet {
 export interface Facets {
   brands: Facet[];
   categories: Facet[];
+  subcategories?: Facet[];
 }
 
 export interface Deal {

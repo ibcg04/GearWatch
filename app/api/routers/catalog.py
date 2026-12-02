@@ -43,9 +43,15 @@ def facets(session: Session = Depends(get_session)):
         select(Product.category, n).where(Product.category.isnot(None), listed)
         .group_by(Product.category).order_by(n.desc(), Product.category.asc())
     ).all()
+    subcategories = session.execute(
+        select(Product.subcategory, n)
+        .where(Product.category == "accesorios", Product.subcategory.isnot(None), listed)
+        .group_by(Product.subcategory).order_by(n.desc(), Product.subcategory.asc())
+    ).all()
     return FacetsOut(
         brands=[Facet(name=b, count=int(c)) for b, c in brands],
         categories=[Facet(name=c, count=int(k)) for c, k in categories],
+        subcategories=[Facet(name=s, count=int(k)) for s, k in subcategories],
     )
 
 

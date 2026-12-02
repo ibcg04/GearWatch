@@ -6,7 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ### Cambiado
 - **La marca pasa a llamarse RiffScout — «Explorador de instrumentos y ofertas»**, con logo nuevo: una lupa cuyo mango es el mástil de una guitarra y cuyo lente guarda una púa. El repositorio, el User-Agent y los nombres internos conservan «gearwatch».
-- Categorías propias: guitarras, amplificadores, pedales, pedaleras, cables y accesorios (correas, forros, soportes, afinadores, capos).
+- Categorías propias: guitarras, amplificadores, pedales, pedaleras y accesorios. Accesorios es «todo lo demás» de guitarra, con subcategorías filtrables (cables, correas, forros, soportes, cuerdas, púas, afinadores, capos, limpieza, interfaces, ecualizadores, fuentes de poder, inalámbricos, repuestos, otros). **Cambio incompatible**: `category=cables` deja de existir; usar `category=accesorios&subcategory=cables`.
 - Tiendas activas: Import Music, Ditronics, EcMusika, Mas Musika y EQMusic.
 
 ## [1.0.0] — 2026-12-02

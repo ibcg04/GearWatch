@@ -152,3 +152,7 @@ button.link { background: none; border: none; color: var(--muted); padding: 0; b
 .account-btn.ghost-light { background: transparent; color: #f8efe3; border-color: rgba(248, 239, 227, 0.5); }
 .account-btn.ghost-light:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); color: #fff; border-color: #f8efe3; }
 @media (max-width: 720px) { .topbar { flex-wrap: wrap; gap: 12px 20px; } }
+
+/* v1.5: subcategorías de accesorios */
+.chips.sub { margin-top: -6px; padding: 10px 12px; background: var(--wine-soft); border-radius: var(--radius); }
+.chips.sub .chip { font-size: 0.88rem; padding: 4px 12px; }

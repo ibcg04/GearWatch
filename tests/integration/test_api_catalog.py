@@ -150,3 +150,29 @@ def test_ingest_rejects_unknown_category():
         parse_export({"store": "importmusic-ec", "scraped_at": T0.isoformat(), "products": [
             {"id": 1, "name": "x", "price": "1.00", "currency": "USD", "url": "https://x/1",
              "in_stock": True, "categories": [], "category": "bajos"}]})
+
+
+def test_subcategory_filter_and_facets(client, db):
+    """v1.5: accesorios con subcategoría filtrable y facetas propias."""
+    from app.ingest import parse_export
+
+    rows = [(1, "Capo Kyser", "accesorios", "capos"), (2, "Cuerdas Ernie Ball", "accesorios", "cuerdas"),
+            (3, "Cuerdas D'Addario", "accesorios", "cuerdas"), (4, "Pedal Boss DS-1", "pedales", None)]
+    ingest(db, parse_export({"store": "importmusic-ec", "scraped_at": T0.isoformat(), "products": [
+        {"id": i, "name": n, "price": "10.00", "currency": "USD", "url": f"https://x/{i}",
+         "in_stock": True, "categories": [], "category": c, "subcategory": s} for i, n, c, s in rows]}))
+    body = get(client, "/products?category=accesorios&subcategory=cuerdas")
+    assert body["total"] == 2 and {p["subcategory"] for p in body["items"]} == {"cuerdas"}
+    assert client.get("/products?subcategory=bateria").status_code == 422
+    assert get(client, "/facets")["subcategories"] == [{"name": "cuerdas", "count": 2},
+                                                      {"name": "capos", "count": 1}]
+
+
+def test_ingest_rejects_subcategory_outside_accesorios():
+    import pytest
+    from app.ingest import IngestError, parse_export
+
+    with pytest.raises(IngestError):
+        parse_export({"store": "importmusic-ec", "scraped_at": T0.isoformat(), "products": [
+            {"id": 1, "name": "x", "price": "1.00", "currency": "USD", "url": "https://x/1",
+             "in_stock": True, "categories": [], "category": "pedales", "subcategory": "capos"}]})

@@ -230,3 +230,27 @@ describe("account corner", () => {
     expect(within(account).getByText("Entrar").getAttribute("href")).toBe("/login");
   });
 });
+
+describe("accessory subcategories", () => {
+  const facets = { brands: [], categories: [{ name: "accesorios", count: 5 }],
+                   subcategories: [{ name: "cuerdas", count: 3 }, { name: "limpieza", count: 2 }] };
+
+  it("only shows them inside accesorios and filters by subcategory", async () => {
+    const calls = stubApi({ "/products": page([PRODUCT]), "/facets": facets });
+    renderAt("/?category=accesorios");
+    fireEvent.click(await screen.findByRole("button", { name: /Limpieza/ }));
+    expect(location).toBe("/?category=accesorios&subcategory=limpieza");
+    await screen.findByText("Boss DS-1");
+    expect(calls.at(-1)).toContain("subcategory=limpieza");
+    fireEvent.click(screen.getByRole("button", { name: /Todos los accesorios/ }));
+    expect(location).toBe("/?category=accesorios");
+  });
+
+  it("hides them for other categories and clears them when switching", async () => {
+    stubApi({ "/products": page([PRODUCT]), "/facets": facets });
+    renderAt("/?category=accesorios&subcategory=cuerdas");
+    fireEvent.click(await screen.findByRole("button", { name: "Todo" }));
+    expect(location).toBe("/");
+    expect(screen.queryByRole("navigation", { name: "Tipo de accesorio" })).toBeNull();
+  });
+});
