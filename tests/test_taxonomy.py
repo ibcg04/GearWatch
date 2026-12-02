@@ -33,7 +33,18 @@ from app.taxonomy import CATEGORIES, classify, tokens
     # cables, correas, forros
     ("Cable para instrumento 3m Fender", [], "cables"),
     ("Evidence Audio – SIS PLUG – Conector para Pedales", [], "cables"),
-    ("Correa para guitarra Levy's M8", [], "correas"),
+    ("Correa para guitarra Levy's M8", [], "accesorios"),
+    # v1.3: accesorios (correas, soportes de guitarra, afinadores, capos)
+    ("HERCULES GS526B PLUS PEDESTAL DE GUITARRA", ["guitarras"], "accesorios"),
+    ("Pedestal ON- STAGE GS-7353B  de 3 guit. para escenario", [], "accesorios"),
+    ("Hercules GSP40WB", ["stands-para-guitarra-y-bajo-1804"], "accesorios"),
+    ("Afinador KORG GA-40 guitarra y bajo", [], "accesorios"),
+    ("Capo Kyser KG6B", [], "accesorios"),
+    ("ERNIE BALL P04040 RED POLYPRO STRAP", [], "accesorios"),
+    # v1.3: separadores pegados y slugs con id (Mas Musika)
+    ("EPIPHONE Les Paul Standard 60s w/bag Cobra Burst", ["guitarras-electricas-1018"], "guitarras"),
+    ("GUITARRA ELECTROCLASICA 39 ENGLAND LEGENDS C/ESTUCHE SET DE CUERDAS", [], "guitarras"),
+    ("FENDER Standard Telecaster | Olympic White", ["guitarras-1018"], "guitarras"),
     ("Funda para guitarra acústica Gator", [], "forros"),
     ("MONO – SLEEVE GUITAR BLACK – Bolso para Guitarra Eléctrica", [], "forros"),
 ])
@@ -43,8 +54,8 @@ def test_classify_real_names(name, cats, expected):
 
 @pytest.mark.parametrize("name", [
     "ROTOSOUND PN10 PURE NICKEL 10 GAUGE SET CUERDAS",
-    "HERCULES GSP40WB SOPORTE DE GUITARRA",
-    "Afinador KORG GA-40 guitarra y bajo",
+    "HERCULES KS210B PEDESTAL DE TECLADO DOBLE",
+    "HERCULES BS408B PLUS ATRIL DE PARTITURAS",
     "Sistema Wireless para guitarra 2.4GH Nux B-2 Plus",
     "Exhibidor de pedal de guit NUX NPB-M Bumblebee",
     "Pedal de voz. BOSS VE-22 Efectos voz",
@@ -52,6 +63,7 @@ def test_classify_real_names(name, cats, expected):
     "Pedal de sostenido Yamaha FC5",
     "Cable de poder IEC 1.8m",
     "Púas Dunlop Tortex 0.73",
+    "Stand para micrófono",
 ])
 def test_out_of_catalog(name):
     assert classify(name, ["guitarras"]) is None

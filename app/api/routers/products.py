@@ -19,7 +19,7 @@ router = APIRouter(tags=["products"])
 
 ProductSort = Literal["price", "-price", "name", "-name", "newest"]
 # v1.2 D13: categorías propias (app.taxonomy.CATEGORIES).
-Category = Literal["guitarras", "amplificadores", "pedales", "pedaleras", "cables", "correas",
+Category = Literal["guitarras", "amplificadores", "pedales", "pedaleras", "cables", "accesorios",
                    "forros"]
 _ERRORS = {404: {"model": ErrorOut}, 503: {"model": ErrorOut}}
 

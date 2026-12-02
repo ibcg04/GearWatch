@@ -1,6 +1,7 @@
 """Taxonomía propia de GearWatch (v1.2, D3, D12).
 
 `classify(name, source_categories)` devuelve una de las siete clases o None.
+(v1.3: «correas» pasó a «accesorios», que también incluye soportes de guitarra.)
 Reglas exactas por tokens: el texto se pasa a minúsculas, se le quitan los acentos
 y se parte en tokens alfanuméricos; una regla casa solo con tokens (o secuencias
 de tokens) completos, nunca con subcadenas.
@@ -10,7 +11,9 @@ from __future__ import annotations
 import re
 import unicodedata
 
-CATEGORIES = ("guitarras", "amplificadores", "pedales", "pedaleras", "cables", "correas", "forros")
+# v1.3: «correas» se amplía a «accesorios» (correas, seguros, soportes, afinadores, capos).
+CATEGORIES = ("guitarras", "amplificadores", "pedales", "pedaleras", "cables", "accesorios",
+              "forros")
 
 LABELS = {
     "guitarras": "Guitarras",
@@ -18,7 +21,7 @@ LABELS = {
     "pedales": "Pedales",
     "pedaleras": "Pedaleras",
     "cables": "Cables",
-    "correas": "Correas",
+    "accesorios": "Accesorios",
     "forros": "Forros",
 }
 
@@ -50,9 +53,9 @@ _EXCLUDE = (
     "pedal de bombo", "pedal para bombo", "bass drum pedal", "hi hat", "hihat",
     "cuerdas", "cuerda", "strings", "string set", "encordado",
     "pua", "puas", "pick", "picks", "plumilla", "plumillas",
-    "stand", "soporte", "atril", "base para",
+    "atril", "atriles",
     "cable de poder", "cable de corriente", "power cable", "hdmi", "usb", "ethernet", "rj45",
-    "afinador", "tuner", "capo", "capotraste", "slide",
+    "slide",
     "microfono", "microphone", "audifonos", "headphones", "parlante", "altavoz",
     "teclado", "keyboard", "piano", "bateria", "drum", "ukulele", "ukelele", "violin",
     "inalambrico", "inalambrica", "wireless", "exhibidor", "pedal de voz", "vocal",
@@ -61,7 +64,12 @@ _EXCLUDE = (
 
 # Reglas en orden de prioridad: la primera que casa gana.
 _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("correas", ("correa", "correas", "strap", "straps", "tahali")),
+    ("accesorios", ("correa", "correas", "strap", "straps", "tahali", "strap lock", "strap locks",
+                    "seguro de correa", "seguros de correa", "afinador", "afinadores", "tuner",
+                    "capo", "capotraste", "cejilla")),
+    # Soportes: solo si son para guitarra/bajo (ver `_needs_string_instrument`).
+    ("soportes", ("soporte", "soportes", "pedestal", "pedestales", "stand", "stands", "colgador",
+                  "colgadores", "hanger", "wall mount", "gancho")),
     ("forros", ("forro", "forros", "funda", "fundas", "estuche", "estuches", "gig bag", "gigbag",
                 "case", "hard case", "bag", "maleta", "bolso")),
     ("pedaleras", ("pedalera", "pedaleras", "multiefecto", "multiefectos", "multi efecto",
@@ -77,6 +85,7 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 # «MG15 Reverb Amplificador»). Solo deciden si ninguna regla fuerte casa; entre ellas
 # gana la que aparece primero.
 _GUITAR = ("guitarra", "guitarras", "guitar", "guitars", "electroacustica", "requinto")
+_STRING_INSTRUMENT = _GUITAR + ("guit", "bajo", "bajos", "bass")
 _WEAK: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("guitarras", _GUITAR),
     ("amplificadores", ("preamplificador", "preamp")),
@@ -86,7 +95,9 @@ _WEAK: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 # Combos: «Guitarra X + Estuche», «… con funda», «… w/ bag» → se clasifica lo de antes.
-_BUNDLE_RE = re.compile(r"\s(?:con|w/|incluye|includes|with)\s|\s?\+\s?", re.IGNORECASE)
+# «w/bag» y «C/ESTUCHE» también: el separador puede ir pegado a la palabra.
+_BUNDLE_RE = re.compile(r"\s(?:con|incluye|includes|with)\s|\s(?:w|c)/\s*|\s?\+\s?",
+                        re.IGNORECASE)
 
 # Mapa de respaldo por slug de categoría de la tienda (si el nombre no decide).
 _SLUG_MAP = {
@@ -103,10 +114,37 @@ _SLUG_MAP = {
     "pedalboards": "pedaleras", "pedaleras-multiefectos": "pedaleras",
     "procesador-multiefectos": "pedaleras",
     "cables": "cables", "cable-instrumento": "cables",
-    "correas": "correas", "correa-de-guitarra": "correas",
+    "correas": "accesorios", "correa-de-guitarra": "accesorios",
     "estuches": "forros", "estuche-de-guitarra-electrica": "forros",
     "estuche-de-guitarra-acustica-clasica": "forros",
+    # v1.3: Mas Musika y EQMusic (los slugs de Mas Musika terminan en «-<id>», ver `_slug`)
+    "guitarras-acusticas-electroacusticas": "guitarras", "guitarras-clasicas": "guitarras",
+    "guitarras-electroclasicas": "guitarras", "guitarras-electricas-inteligentes": "guitarras",
+    "guitarras-electroacusticas-y-clasicas": "guitarras",
+    "amplificadores": "amplificadores", "amplificadores-de-guitarra-electrica": "amplificadores",
+    "amplificadores-de-guitarra-electroacustica": "amplificadores",
+    "gabinetes-para-guitarra-electrica": "amplificadores",
+    "efectos": "pedales", "pedales-y-efectos": "pedales", "pedales-de-efecto": "pedales",
+    "pedales-de-guitarra-electrica": "pedales", "preamplificadores": "amplificadores",
+    "multiefectos-para-guitarra-electrica": "pedaleras",
+    "multiefectos-para-guitarra-electroacustica": "pedaleras",
+    "multiefectos-inteligentes": "pedaleras",
+    "cables-para-instrumento": "cables",
+    "bolsos-y-estuches": "forros", "bolsos-para-guitarra-electrica": "forros",
+    "bolsos-para-guitarra-clasica": "forros", "estuches-para-guitarra": "forros",
+    "estuches-de-guitarra": "forros", "estuches-para-pedal": "forros", "bolsos-de-guitarra": "forros",
+    "stands-para-guitarra-y-bajo": "accesorios", "stands-de-guitarra-y-bajo": "accesorios",
+    "stands-de-pie-para-guitarra-y-bajo": "accesorios", "pedestales-para-guitarra": "accesorios",
+    "seguros-de-correa-de-guitarra": "accesorios", "aseguradores-de-correa": "accesorios",
+    "afinadores-para-guitarra": "accesorios",
 }
+
+_SLUG_ID_RE = re.compile(r"-\d+$")
+
+
+def _slug(value: str) -> str:
+    """«guitarras-electricas-1018» → «guitarras-electricas» (Mas Musika añade el id)."""
+    return _SLUG_ID_RE.sub("", value)
 
 
 def classify(name: str, source_categories: list[str] | tuple[str, ...] = ()) -> str | None:
@@ -114,7 +152,8 @@ def classify(name: str, source_categories: list[str] | tuple[str, ...] = ()) -> 
     guitarra», «Guitarra con funda»): gana la regla que casa más a la izquierda;
     en empate, la exclusión y luego el orden de `_RULES`."""
     toks = tokens(_BUNDLE_RE.split(name, maxsplit=1)[0])
-    hint = next((_SLUG_MAP[s] for s in source_categories if s in _SLUG_MAP), None)
+    slugs = [_slug(s) for s in source_categories]
+    hint = next((_SLUG_MAP[s] for s in slugs if s in _SLUG_MAP), None)
     strong = [(at, prio, cat) for prio, (cat, phrases) in enumerate(_RULES)
               if (at := _first(toks, phrases)) is not None]
     weak = [(at, prio, cat) for prio, (cat, phrases) in enumerate(_WEAK)
@@ -131,6 +170,10 @@ def classify(name: str, source_categories: list[str] | tuple[str, ...] = ()) -> 
         return "guitarras"  # en español el tipo va primero: «Guitarra X … EB/ estuche»
     if strong:
         found = min(strong)[2]
+        if found == "soportes":
+            # «Pedestal de guitarra» es un accesorio; «pedestal de teclado», no.
+            guitar_stand = _first(tokens(name), _STRING_INSTRUMENT) is not None or hint == "accesorios"
+            return "accesorios" if guitar_stand else None
         # «Pedal multiefectos» es una pedalera: «pedal» es genérico. La tienda también
         # distingue multiefectos de pedales sueltos mejor que el nombre.
         if found == "pedales" and (hint == "pedaleras" or any(c == "pedaleras" for _, _, c in strong)):

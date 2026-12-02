@@ -80,7 +80,10 @@ MASMUSIKA = SourceConfig(
     # cables-para-instrumento 2100; correas 905; bolsos y estuches 278/2090/2091/2097/2098/909/1409
     category_ids=(293, 1015, 1016, 1017, 1018, 1019, 1020, 1586, 2084, 2083, 2119, 2120, 292,
                   1009, 2118, 2117, 1585, 2135, 1595, 1593, 2136, 2100, 905, 278, 2090, 2091,
-                  2097, 2098, 909, 1409),
+                  2097, 2098, 909, 1409,
+                  # v1.3: stands de guitarra 1804/2201/1802/2200, seguros de correa 2068/2047,
+                  # afinadores 1343
+                  1804, 2201, 1802, 2200, 2068, 2047, 1343),
     enabled=True,  # docs/sources/masmusika.md
 )
 
