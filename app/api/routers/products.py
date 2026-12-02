@@ -62,6 +62,7 @@ def list_products(
     q: Annotated[str | None, Query(max_length=100)] = None,
     store: str | None = None,
     category: str | None = None,
+    brand: Annotated[str | None, Query(max_length=100)] = None,
     min_price: Price = None,
     max_price: Price = None,
     in_stock: bool | None = None,
@@ -94,6 +95,9 @@ def list_products(
                 literal(category) == any_(Offer.source_categories),
             )
         )
+    if brand and brand.strip():
+        # v0.7 D15: igualdad sin mayúsculas ni espacios; sin marca nunca coincide.
+        conds.append(func.lower(func.trim(Product.brand)) == brand.strip().lower())
     if min_price is not None:
         conds.append(best.c.current_price >= min_price)
     if max_price is not None:

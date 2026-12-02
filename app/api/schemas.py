@@ -144,3 +144,40 @@ class PriceChange(BaseModel):
     in_stock: bool
     previous_in_stock: bool
     kind: str  # price | availability | both | currency
+
+
+# --- v0.7: catálogo (D11, D13, D14) -------------------------------------------
+
+
+class Facet(BaseModel):
+    name: str
+    count: int
+
+
+class FacetsOut(BaseModel):
+    brands: list[Facet]
+    categories: list[Facet]
+
+
+class Deal(BaseModel):
+    offer_id: int
+    product_id: int
+    product_name: str
+    store: StoreRef
+    currency: str
+    current_price: Money
+    max_price: Money
+    max_at: datetime
+    discount_pct: str
+
+
+class OfferSeries(BaseModel):
+    offer_id: int
+    store: StoreRef
+    points: list[HistoryPoint]
+
+
+class ProductHistoryOut(BaseModel):
+    product_id: int
+    currency: str | None
+    series: list[OfferSeries]
