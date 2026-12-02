@@ -57,11 +57,16 @@ class Export:
     expected: int | None = None
     received: int | None = None
     discarded: int | None = None
+    # Ids de los descartados (p. ej. precio 0): siguen publicados en la tienda.
+    # None si algún descarte no trae id: entonces no se sabe qué faltó.
+    discarded_ids: frozenset[str] | None = None
 
     @property
     def is_complete(self) -> bool:
+        """v1.0 D16: todas las páginas llegaron y cada elemento recibido es identificable."""
         return (self.expected is not None and self.received == self.expected
-                and self.discarded == 0 and len(self.offers) == self.expected)
+                and self.discarded is not None and self.discarded_ids is not None
+                and len(self.offers) + self.discarded == self.expected)
 
 
 @dataclass
@@ -148,11 +153,17 @@ def parse_export(data: Any) -> Export:
     discarded = data.get("discarded")
     if discarded is not None and not isinstance(discarded, list):
         raise IngestError("discarded debe ser una lista")
+    discarded_ids: frozenset[str] | None = None
+    if discarded is not None:
+        raw_ids = [d.get("id") if isinstance(d, dict) else None for d in discarded]
+        if all(isinstance(i, int) and not isinstance(i, bool) for i in raw_ids):
+            discarded_ids = frozenset(str(i) for i in raw_ids)
     return Export(
         scraped_at, offers, store, source,
         expected=count("expected_total", data.get("expected_total")),
         received=count("received", data.get("received")),
         discarded=None if discarded is None else len(discarded),
+        discarded_ids=discarded_ids,
     )
 
 
@@ -308,7 +319,8 @@ def ingest(engine: Engine, export: Export, source: SourceConfig | None = None) -
                     report.updated += 1
                 else:
                     report.refreshed += 1
-        _delist_missing(session, store, export, set(ids), listed_before, report)
+        seen = set(ids) | set(export.discarded_ids or ())
+        _delist_missing(session, store, export, seen, listed_before, report)
     logger.info("Ingesta: %s", report)
     return report
 

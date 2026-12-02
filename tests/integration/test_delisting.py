@@ -11,7 +11,7 @@ from tests.integration.test_multistore import T0
 ROWS = [(i, f"Pedal {i}", f"{10 * i}.00") for i in range(1, 5)]
 
 
-def export(rows, n=0, *, complete=True, discarded=0, expected=None):
+def export(rows, n=0, *, complete=True, discarded=0, expected=None, no_id=False):
     total = len(rows) + discarded if expected is None else expected
     data = {
         "store": "importmusic-ec", "scraped_at": (T0 + timedelta(hours=n)).isoformat(),
@@ -23,7 +23,8 @@ def export(rows, n=0, *, complete=True, discarded=0, expected=None):
     }
     if complete:
         data.update(expected_total=total, received=len(rows) + discarded,
-                    discarded=[{"id": 99, "reason": "x"}] * discarded)
+                    discarded=[{"id": None if no_id else 90 + k, "reason": "x"}
+                               for k in range(discarded)])
     return parse_export(data)
 
 
@@ -55,7 +56,7 @@ def test_reappearing_offer_is_relisted(db):
 
 @pytest.mark.parametrize("kwargs", [
     {"complete": False},             # export antiguo sin metadatos
-    {"discarded": 1},                # hubo descartes
+    {"discarded": 1, "no_id": True},  # un descarte sin id: no se sabe qué faltó
     {"expected": 10},                # received < expected
 ])
 def test_incomplete_runs_never_delist(db, kwargs):
@@ -101,3 +102,19 @@ def test_parse_export_validates_completeness_metadata():
         with pytest.raises(IngestError):
             parse_export({**base, **bad})
     assert parse_export({**base, "expected_total": None}).is_complete is False
+
+
+def test_discarded_with_id_counts_as_seen_and_does_not_block(db):
+    """Las tiendas reales siempre descartan algo (precio 0): no debe impedir deslistar."""
+    ingest(db, export(ROWS))
+    # La 3 llega descartada (sigue en la tienda) y la 4 ya no está.
+    data = export(ROWS[:2], 1, discarded=0)
+    data = parse_export({
+        "store": "importmusic-ec", "scraped_at": data.scraped_at.isoformat(),
+        "expected_total": 3, "received": 3, "discarded": [{"id": 3, "reason": "precio 0"}],
+        "products": [{"id": i, "name": n, "price": p, "currency": "USD", "url": f"https://x/{i}",
+                      "in_stock": True, "categories": ["pedales"]} for i, n, p in ROWS[:2]],
+    })
+    r = ingest(db, data)
+    assert r.delisted == 1
+    assert state(db)["3"] == (True, True) and state(db)["4"] == (False, False)
