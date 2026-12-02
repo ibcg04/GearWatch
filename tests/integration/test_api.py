@@ -83,11 +83,11 @@ def test_product_filters(client, db):
         "Pedal Boss DS-1", "Pedal 100%_Wah", "Pedal Ibanez"]
     assert names(get(client, "/products?store=importmusic-ec"))
     assert get(client, "/products?store=otra")["total"] == 0
-    assert get(client, "/products?category=pedales")["total"] == 3
-    assert get(client, "/products?category=wah")["total"] == 1
+    assert get(client, "/products?source_category=pedales")["total"] == 3
+    assert get(client, "/products?source_category=wah")["total"] == 1
     assert get(client, "/products?min_price=80&max_price=120")["total"] == 2
     assert get(client, "/products?in_stock=false")["total"] == 1
-    assert names(get(client, "/products?category=pedales&in_stock=true&max_price=70")) == [
+    assert names(get(client, "/products?source_category=pedales&in_stock=true&max_price=70")) == [
         "Pedal Boss DS-1"]
 
 
@@ -106,7 +106,7 @@ def test_offer_filters_and_product_offers(client, db):
     seed(db)
     assert get(client, "/offers")["total"] == 5
     assert get(client, "/offers?product_id=3")["items"][0]["external_id"] == "3"
-    assert get(client, "/offers?category=accesorios")["total"] == 1
+    assert get(client, "/offers?source_category=accesorios")["total"] == 1
     assert get(client, "/offers?min_price=100")["total"] == 2
     assert get(client, "/offers?in_stock=false")["total"] == 1
     assert get(client, "/offers?store=nope")["total"] == 0
@@ -155,9 +155,9 @@ def test_best_offer_rule(client, db):
 
 
 def test_total_matches_filtered_set_and_statement_count_is_constant(db):
-    queries = ["", "?q=pedal", "?store=importmusic-ec", "?category=pedales",
+    queries = ["", "?q=pedal", "?store=importmusic-ec", "?source_category=pedales",
                "?min_price=10&max_price=500", "?in_stock=true", "?sort=price",
-               "?sort=-price&in_stock=true&category=pedales", "?limit=100"]
+               "?sort=-price&in_stock=true&source_category=pedales", "?limit=100"]
 
     def run(n):
         seed(db, [(i, f"Pedal {i}", f"{10 + i}.00", i % 2 == 0, ["pedales"])

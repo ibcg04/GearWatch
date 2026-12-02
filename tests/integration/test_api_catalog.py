@@ -48,12 +48,15 @@ def test_facets_count_products_and_skip_empty_values(client, db):
                        (4, "Pedal sin marca", "10.00", "USD", True)]))
     sql(db, "UPDATE products SET brand = 'BOSS' WHERE name = 'Boss CE-5'")
     sql(db, "INSERT INTO products (name, brand) VALUES ('vacía', '   ')")
-    sql(db, "UPDATE offers SET source_categories = '{pedales,\"\",multiefectos}' WHERE external_id = '3'")
+    # v1.2: las facetas de categoría usan la clase propia del producto.
+    sql(db, "UPDATE products SET category = 'pedales' WHERE name <> 'NUX MG-300'")
+    sql(db, "UPDATE products SET category = 'pedaleras' WHERE name = 'NUX MG-300'")
     body = get(client, "/facets")
     # Boss y BOSS son la misma marca; empate 1-1 → forma alfabética ("BOSS" < "Boss").
     assert body["brands"] == [{"name": "BOSS", "count": 2}, {"name": "Nux", "count": 1}]
-    assert body["categories"] == [{"name": "pedales", "count": 4},
-                                  {"name": "multiefectos", "count": 1}]
+    # «vacía» no tiene ofertas publicadas: no cuenta.
+    assert body["categories"] == [{"name": "pedales", "count": 3},
+                                  {"name": "pedaleras", "count": 1}]
 
 
 # --- /deals (D6, D11, D12) ------------------------------------------------------
@@ -118,3 +121,32 @@ def test_product_history_empty_and_404(client, db):
     sql(db, "INSERT INTO products (name) VALUES ('Vacío')")
     assert get(client, "/products/1/history") == {"product_id": 1, "currency": None, "series": []}
     assert client.get("/products/999/history").status_code == 404
+
+
+# --- v1.2 D13: categoría propia y slug de tienda --------------------------------
+
+def test_category_uses_own_taxonomy_and_is_validated(client, db):
+    from app.ingest import parse_export
+
+    ingest(db, parse_export({"store": "importmusic-ec", "scraped_at": T0.isoformat(), "products": [
+        {"id": 1, "name": "Pedal Boss DS-1", "price": "90.00", "currency": "USD", "url": "https://x/1",
+         "in_stock": True, "categories": ["pedaleras-efectos"], "category": "pedales"},
+        {"id": 2, "name": "Correa Levy's M8", "price": "20.00", "currency": "USD", "url": "https://x/2",
+         "in_stock": True, "categories": ["accesorios"], "category": "correas"},
+    ]}))
+    assert [p["name"] for p in get(client, "/products?category=correas")["items"]] == ["Correa Levy's M8"]
+    assert get(client, "/products?category=correas")["items"][0]["category"] == "correas"
+    assert client.get("/products?category=pedaleras-efectos").status_code == 422
+    assert get(client, "/products?source_category=pedaleras-efectos")["total"] == 1
+    assert get(client, "/offers?source_category=accesorios")["total"] == 1
+    assert {c["name"] for c in get(client, "/facets")["categories"]} == {"pedales", "correas"}
+
+
+def test_ingest_rejects_unknown_category():
+    import pytest
+    from app.ingest import IngestError, parse_export
+
+    with pytest.raises(IngestError):
+        parse_export({"store": "importmusic-ec", "scraped_at": T0.isoformat(), "products": [
+            {"id": 1, "name": "x", "price": "1.00", "currency": "USD", "url": "https://x/1",
+             "in_stock": True, "categories": [], "category": "bajos"}]})

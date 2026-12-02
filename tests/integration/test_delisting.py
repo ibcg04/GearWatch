@@ -118,3 +118,30 @@ def test_discarded_with_id_counts_as_seen_and_does_not_block(db):
     r = ingest(db, data)
     assert r.delisted == 1
     assert state(db)["3"] == (True, True) and state(db)["4"] == (False, False)
+
+
+def _with_out_of_catalog(rows, n, out_ids):
+    e = export(rows, n, expected=len(rows) + len(out_ids))
+    data = {
+        "store": "importmusic-ec", "scraped_at": e.scraped_at.isoformat(),
+        "expected_total": len(rows) + len(out_ids), "received": len(rows) + len(out_ids),
+        "discarded": [], "out_of_catalog": out_ids,
+        "products": [{"id": i, "name": name, "price": p, "currency": "USD", "url": f"https://x/{i}",
+                      "in_stock": True, "categories": []} for i, name, p in rows],
+    }
+    return parse_export(data)
+
+
+def test_out_of_catalog_counts_for_completeness_but_is_not_seen(db):
+    """v1.2 D10: si el clasificador deja fuera una oferta ya ingerida, se deslista."""
+    ingest(db, export(ROWS))
+    r = ingest(db, _with_out_of_catalog(ROWS[:3], 1, [4]))
+    assert r.delist_skipped_reason is None and r.delisted == 1
+    assert state(db)["4"] == (False, False)
+
+
+def test_out_of_catalog_must_be_integer_ids():
+    base = {"store": "importmusic-ec", "scraped_at": T0.isoformat(), "products": []}
+    for bad in ({"out_of_catalog": "1"}, {"out_of_catalog": ["1"]}, {"out_of_catalog": [True]}):
+        with pytest.raises(IngestError):
+            parse_export({**base, **bad})
