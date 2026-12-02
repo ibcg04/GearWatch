@@ -8,7 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -20,11 +20,15 @@ from app.auth import (
     DUMMY_HASH, MAX_PASSWORD, MIN_PASSWORD, hash_password, new_token, normalize_email,
     token_hash, valid_email, verify_password,
 )
-from app.models import AuthToken, LoginAttempt, Product, Store, User, Watch
+from app.models import (
+    AuthToken, EmailVerification, LoginAttempt, Notification, Product, Store, User, Watch,
+)
 
 router = APIRouter(tags=["account"])
 
 TOKEN_TTL = timedelta(days=30)
+VERIFY_TTL = timedelta(hours=48)
+MAX_RESENDS_PER_HOUR = 3
 WINDOW = timedelta(minutes=15)
 MAX_FAILS_EMAIL = 5
 MAX_FAILS_IP = 30
@@ -40,6 +44,29 @@ class UserOut(BaseModel):
     id: int
     email: str
     created_at: datetime
+    email_verified: bool = False
+
+
+class VerifyIn(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+
+
+def _user_out(user: User) -> UserOut:
+    return UserOut(id=user.id, email=user.email, created_at=user.created_at,
+                   email_verified=user.email_verified_at is not None)
+
+
+def _queue_verification(session: Session, user_id: int) -> None:
+    """v1.0 D4/D12: token nuevo + correo `verify` en la bandeja, en la misma transacción."""
+    token = new_token()
+    verification_id = session.execute(
+        pg_insert(EmailVerification).values(
+            user_id=user_id, token_hash=token_hash(token),
+            expires_at=datetime.now(timezone.utc) + VERIFY_TTL,
+        ).returning(EmailVerification.id)
+    ).scalar_one()
+    session.add(Notification(kind="verify", user_id=user_id, verification_id=verification_id,
+                             payload={"token": token}))
 
 
 class TokenOut(BaseModel):
@@ -96,9 +123,9 @@ def register(body: Credentials, session: Session = Depends(get_session)):
     if user_id is None:
         session.rollback()
         raise HTTPException(status_code=409, detail="el correo ya está registrado")
+    _queue_verification(session, user_id)
     session.commit()
-    user = session.get(User, user_id)
-    return UserOut(id=user.id, email=user.email, created_at=user.created_at)
+    return _user_out(session.get(User, user_id))
 
 
 @router.post("/auth/login", response_model=TokenOut,
@@ -146,7 +173,45 @@ def logout(
 
 @router.get("/me", response_model=UserOut, responses={401: {"model": ErrorOut}})
 def me(user: CurrentUser):
-    return UserOut(id=user.id, email=user.email, created_at=user.created_at)
+    return _user_out(user)
+
+
+@router.post("/auth/verify", response_model=UserOut, responses={400: {"model": ErrorOut}})
+def verify(body: VerifyIn, session: Session = Depends(get_session)):
+    """v1.0 D11: consumo atómico; cualquier fallo → 400 uniforme."""
+    user_id = session.execute(
+        update(EmailVerification)
+        .where(EmailVerification.token_hash == token_hash(body.token),
+               EmailVerification.used_at.is_(None), EmailVerification.expires_at > func.now())
+        .values(used_at=func.now())
+        .returning(EmailVerification.user_id)
+    ).scalar()
+    if user_id is None:
+        session.rollback()
+        raise HTTPException(status_code=400, detail="token inválido o caducado")
+    session.execute(update(User).where(User.id == user_id).values(
+        email_verified_at=func.coalesce(User.email_verified_at, func.now())))
+    session.commit()
+    return _user_out(session.get(User, user_id))
+
+
+@router.post("/auth/verify/resend", status_code=204,
+             responses={401: {"model": ErrorOut}, 429: {"model": ErrorOut}})
+def resend_verification(user: CurrentUser, session: Session = Depends(get_session)):
+    if user.email_verified_at is not None:
+        return Response(status_code=204)
+    # Lock por usuario: dos reenvíos simultáneos no superan el límite.
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('verify:' || :u, 0))"),
+                    {"u": str(user.id)})
+    recent = session.execute(select(func.count()).where(
+        EmailVerification.user_id == user.id,
+        EmailVerification.created_at > func.now() - timedelta(hours=1))).scalar_one()
+    if recent >= MAX_RESENDS_PER_HOUR:
+        session.rollback()
+        raise HTTPException(status_code=429, detail="demasiados reenvíos; espera una hora")
+    _queue_verification(session, user.id)
+    session.commit()
+    return Response(status_code=204)
 
 
 # --- favoritos (D6, D7, D18) ----------------------------------------------------

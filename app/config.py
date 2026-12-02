@@ -38,6 +38,7 @@ SETTINGS = {
     "SMTP_USER": False,
     "SMTP_PASSWORD": False,
     "MAIL_FROM": False,
+    "PUBLIC_BASE_URL": False,  # v1.0 D6: obligatoria si hay SMTP real
 }
 
 
@@ -59,3 +60,5 @@ def validate_settings() -> None:
         raise ConfigError("LOG_FORMAT debe ser 'text' o 'json'")
     if get_setting("SMTP_HOST") and not get_setting("MAIL_FROM"):
         raise ConfigError("MAIL_FROM es obligatoria cuando SMTP_HOST está definida")
+    if get_setting("SMTP_HOST") and not get_setting("PUBLIC_BASE_URL"):
+        raise ConfigError("PUBLIC_BASE_URL es obligatoria cuando SMTP_HOST está definida")

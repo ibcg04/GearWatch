@@ -66,10 +66,10 @@ def test_openapi_documents_the_contract():
         "/offers/{offer_id}/history", "/products/{product_id}/price-stats", "/price-changes",
         "/facets", "/deals", "/products/{product_id}/history",
         "/auth/register", "/auth/login", "/auth/logout", "/me", "/me/watches",
-        "/me/watches/{product_id}",
+        "/me/watches/{product_id}", "/auth/verify", "/auth/verify/resend",
     }
     account = {"/auth/register", "/auth/login", "/auth/logout", "/me", "/me/watches",
-               "/me/watches/{product_id}"}
+               "/me/watches/{product_id}", "/auth/verify", "/auth/verify/resend"}
     assert all(list(item) == ["get"] for path, item in paths.items() if path not in account)
 
     params = {p["name"]: p["schema"] for p in paths["/products"]["get"]["parameters"]}
