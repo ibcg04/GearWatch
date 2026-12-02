@@ -70,8 +70,33 @@ DISTRIMUSIC = SourceConfig(
     enabled=False,  # docs/sources/distrimusic.md: términos prohíben republicar
 )
 
+MASMUSIKA = SourceConfig(
+    slug="masmusika-ec",
+    name="Mas Musika",
+    website_url="https://masmusika.com",
+    api_url="https://masmusika.com/wp-json/wc/store/v1/products",
+    # guitarras 293 + 1015-1020/1586; amplificadores de guitarra 2084/2083 y gabinetes 2119/2120;
+    # efectos 292/1009/2118/2117 y pedales-y-efectos 1585/2135/1595/1593/2136;
+    # cables-para-instrumento 2100; correas 905; bolsos y estuches 278/2090/2091/2097/2098/909/1409
+    category_ids=(293, 1015, 1016, 1017, 1018, 1019, 1020, 1586, 2084, 2083, 2119, 2120, 292,
+                  1009, 2118, 2117, 1585, 2135, 1595, 1593, 2136, 2100, 905, 278, 2090, 2091,
+                  2097, 2098, 909, 1409),
+    enabled=True,  # docs/sources/masmusika.md
+)
+
+EQMUSIC = SourceConfig(
+    slug="eqmusic-ec",
+    name="EQMusic",
+    website_url="https://eqmusic.net",
+    api_url="https://eqmusic.net/wp-json/wc/store/v1/products",
+    # guitarras 73/254/74/91/252/340/2233, amplificadores 174, pedales 2173,
+    # p-guitarras (accesorios para guitarra) 82
+    category_ids=(73, 254, 74, 91, 252, 340, 2233, 174, 2173, 82),
+    enabled=True,  # docs/sources/eqmusic.md
+)
+
 SOURCES: dict[str, SourceConfig] = {
-    s.slug: s for s in (IMPORTMUSIC, DITRONICS, ECMUSIKA, AUDIOPRO, DISTRIMUSIC)
+    s.slug: s for s in (IMPORTMUSIC, DITRONICS, ECMUSIKA, AUDIOPRO, DISTRIMUSIC, MASMUSIKA, EQMUSIC)
 }
 DEFAULT_SOURCE = IMPORTMUSIC
 

@@ -24,10 +24,10 @@ def page():
 
 def test_registry_has_both_stores_with_distinct_ids():
     assert set(SOURCES) == {"importmusic-ec", "ditronics-ec", "ecmusika-ec", "audiopro-ec",
-                            "distrimusic-ec"}
+                            "distrimusic-ec", "masmusika-ec", "eqmusic-ec"}
     assert get_source("ditronics-ec") is DITRONICS
     assert 303 in DITRONICS.category_ids and 97 in IMPORTMUSIC.category_ids
-    assert len({s.api_url for s in SOURCES.values()}) == 5
+    assert len({s.api_url for s in SOURCES.values()}) == 7
     assert all(s.category_ids and len(set(s.category_ids)) == len(s.category_ids)
                for s in SOURCES.values())
 
@@ -123,3 +123,15 @@ def test_resolve_source_accepts(extra, slug):
 def test_resolve_source_rejects(extra):
     with pytest.raises(IngestError):
         resolve_source(parse_export({**BASE, **extra}))
+
+
+def test_nginx_csp_allows_images_of_every_enabled_source():
+    """v1.3: una tienda activa sin su dominio en img-src muestra imágenes rotas."""
+    import re
+    from urllib.parse import urlsplit
+
+    conf = (Path(__file__).parents[1] / "frontend" / "nginx.conf").read_text(encoding="utf-8")
+    img_src = re.search(r"img-src 'self' ([^;]+);", conf).group(1).split()
+    for source in SOURCES.values():
+        if source.enabled:
+            assert f"https://{urlsplit(source.website_url).netloc}" in img_src, source.slug
